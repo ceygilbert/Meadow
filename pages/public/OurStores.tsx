@@ -29,6 +29,7 @@ import { useCart } from '../../lib/CartContext';
 import { 
   StoreItem, 
   OurStoresSettings, 
+  OUR_STORES_STORAGE_KEY,
   getStoredOurStoresSettings, 
   fetchOurStoresSettings, 
   STORES_UPDATED_EVENT 
@@ -76,15 +77,20 @@ const OurStores: React.FC = () => {
   }, []);
 
   useEffect(() => {
+    let isMounted = true;
+
     const syncFromMysql = () => {
       fetchOurStoresSettings().then(data => {
-        if (data) setStoresSettings(data);
+        if (isMounted && data) {
+          setStoresSettings(data);
+        }
       });
     };
 
     syncFromMysql();
 
     const handleStoresUpdated = (e: any) => {
+      if (!isMounted) return;
       if (e.detail) {
         setStoresSettings(e.detail);
       } else {
@@ -92,23 +98,49 @@ const OurStores: React.FC = () => {
       }
     };
 
+    const handleStorage = (e: StorageEvent) => {
+      if (e.key === OUR_STORES_STORAGE_KEY) {
+        syncFromMysql();
+      }
+    };
+
     const handleFocus = () => {
       syncFromMysql();
     };
 
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        syncFromMysql();
+      }
+    };
+
     window.addEventListener(STORES_UPDATED_EVENT, handleStoresUpdated);
+    window.addEventListener('storage', handleStorage);
     window.addEventListener('focus', handleFocus);
+    document.addEventListener('visibilitychange', handleVisibilityChange);
     return () => {
+      isMounted = false;
       window.removeEventListener(STORES_UPDATED_EVENT, handleStoresUpdated);
+      window.removeEventListener('storage', handleStorage);
       window.removeEventListener('focus', handleFocus);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
     };
   }, []);
 
   useEffect(() => {
-    if (activeStores.length > 0 && (!selectedMapStore || !activeStores.some(s => s.id === selectedMapStore.id))) {
-      setSelectedMapStore(activeStores[0]);
-    }
-  }, [activeStores, selectedMapStore]);
+    if (activeStores.length === 0) return;
+
+    setSelectedMapStore(prev => {
+      if (!prev) return activeStores[0];
+      const latest = activeStores.find(s => s.id === prev.id);
+      return latest || activeStores[0];
+    });
+
+    setSelectedModalStore(prev => {
+      if (!prev) return null;
+      return activeStores.find(s => s.id === prev.id) || prev;
+    });
+  }, [storesSettings]);
 
   const filteredStores = activeCategory === 'All Stores'
     ? activeStores
@@ -255,6 +287,7 @@ const OurStores: React.FC = () => {
                 {/* Store Image */}
                 <div className="relative h-56 sm:h-64 overflow-hidden bg-slate-100">
                   <img 
+                    key={`${store.id}-${store.image}`}
                     src={store.image} 
                     alt={store.name} 
                     className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
@@ -445,6 +478,7 @@ const OurStores: React.FC = () => {
               {/* Modal Header Image */}
               <div className="relative h-60 sm:h-72 w-full bg-slate-100 overflow-hidden shrink-0">
                 <img 
+                  key={`${selectedModalStore.id}-${selectedModalStore.image}`}
                   src={selectedModalStore.image} 
                   alt={selectedModalStore.name} 
                   className="w-full h-full object-cover"

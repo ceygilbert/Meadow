@@ -765,6 +765,9 @@ apiRouter.get('/stores/image/:id', async (req: Request, res: Response) => {
 
 // GET /api/stores/page-data - Authoritative endpoint for Our Stores page (reads from MySQL)
 apiRouter.get('/stores/page-data', async (_req: Request, res: Response) => {
+  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
+  res.setHeader('Pragma', 'no-cache');
+  res.setHeader('Expires', '0');
   try {
     if (isMysqlConfigured()) {
       const mysqlData = await readOurStoresFromMysql();
@@ -793,6 +796,9 @@ apiRouter.get('/settings/:key', async (req: Request, res: Response) => {
 
     // Special MySQL-first handling for `our_stores` (merges `stores` table + `app_settings`, zero Supabase)
     if (key === 'our_stores') {
+      res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
+      res.setHeader('Pragma', 'no-cache');
+      res.setHeader('Expires', '0');
       if (isMysqlConfigured()) {
         try {
           const mysqlData = await readOurStoresFromMysql();
@@ -897,6 +903,9 @@ apiRouter.delete('/settings/:key', async (req: Request, res: Response) => {
 
 // GET /api/stores - Fetch all stores directly from MySQL/MariaDB `stores` table (NO Supabase)
 apiRouter.get('/stores', async (_req: Request, res: Response) => {
+  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
+  res.setHeader('Pragma', 'no-cache');
+  res.setHeader('Expires', '0');
   try {
     if (isMysqlConfigured()) {
       try {

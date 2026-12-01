@@ -173,7 +173,7 @@
         "hours": "10:00 AM - 10:00 PM (Daily)",
         "googleMapsUrl": "https://maps.google.com/?q=Larkin+Junction+Johor+Bahru",
         "embedMapUrl": "https://www.google.com/maps?q=Lot+4.12+Jalan+Dewata+Taman+Larkin+Perdana+Johor+Bahru&output=embed",
-        "image": "https://images.unsplash.com/photo-1531297484001-80022131f5a1?auto=format&fit=crop&q=80&w=1200",
+        "image": "/api/stores/image/e51217b9-3853-4998-8aff-6a1dc66ae66f",
         "description": "Conveniently situated in Larkin, offering prompt technical assistance, prebuilt desktop configurations, and everyday workspace peripherals.",
         "tags": [
           "PC Build",
@@ -303,6 +303,6 @@
         "order": 6
       }
     ],
-    "updated_at": "2026-11-18T15:41:27.034Z"
+    "updated_at": "2026-12-01T06:16:02.118Z"
   }
 }

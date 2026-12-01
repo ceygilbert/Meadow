@@ -181,7 +181,8 @@ export const DEFAULT_OUR_STORES_SETTINGS: OurStoresSettings = {
   stores: DEFAULT_STORE_LIST,
 };
 
-const LOCAL_STORAGE_KEY = 'meadow_our_stores_settings';
+export const OUR_STORES_STORAGE_KEY = 'meadow_our_stores_settings';
+const LOCAL_STORAGE_KEY = OUR_STORES_STORAGE_KEY;
 export const STORES_UPDATED_EVENT = 'meadow_stores_updated';
 
 function getApiUrl(path: string): string {
@@ -277,9 +278,15 @@ export async function uploadStoreMedia(file: File): Promise<{
  * Fetch authoritative store locations & page settings directly from MySQL database.
  */
 export async function fetchOurStoresSettings(): Promise<OurStoresSettings> {
+  const noCacheHeaders = {
+    'Cache-Control': 'no-cache',
+    Pragma: 'no-cache',
+  };
+
   try {
     const res = await fetch(getApiUrl(`/api/stores/page-data?t=${Date.now()}`), {
       cache: 'no-store',
+      headers: noCacheHeaders,
     });
     const contentType = res.headers.get('content-type') || '';
     if (res.ok && contentType.includes('application/json')) {
@@ -294,7 +301,33 @@ export async function fetchOurStoresSettings(): Promise<OurStoresSettings> {
       }
     }
   } catch (err) {
-    console.warn('[StoresService] Error fetching stores from MySQL API:', err);
+    console.warn('[StoresService] Error fetching stores from /api/stores/page-data:', err);
+  }
+
+  // Secondary MySQL read directly from /api/stores
+  try {
+    const storesRes = await fetch(getApiUrl(`/api/stores?t=${Date.now()}`), {
+      cache: 'no-store',
+      headers: noCacheHeaders,
+    });
+    const contentType = storesRes.headers.get('content-type') || '';
+    if (storesRes.ok && contentType.includes('application/json')) {
+      const json = await storesRes.json();
+      if (json && Array.isArray(json.data) && json.data.length > 0) {
+        const cached = getStoredOurStoresSettings();
+        const merged = sanitizeStoresSettings({
+          ...cached,
+          stores: json.data,
+        });
+        if (typeof window !== 'undefined') {
+          localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(merged));
+          window.dispatchEvent(new CustomEvent(STORES_UPDATED_EVENT, { detail: merged }));
+        }
+        return merged;
+      }
+    }
+  } catch (err) {
+    console.warn('[StoresService] Error fetching stores from /api/stores:', err);
   }
 
   // Fallback to localStorage only if backend server is unreachable
