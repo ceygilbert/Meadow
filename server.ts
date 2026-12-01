@@ -6,26 +6,34 @@ import express from "express";
 import path from "path";
 import fs from "fs";
 import bcrypt from "bcryptjs";
-import { v4 as uuidv4 } from "uuid";
+import { randomUUID as uuidv4 } from "crypto";
 import { createClient } from "@supabase/supabase-js";
 import { testDbConnection, isMysqlConfigured, query, execute } from "./server/db";
 import { authRouter } from "./server/auth";
 import { uploadRouter, mediaRouter } from "./server/upload";
 import { apiRouter } from "./server/api";
 
-async function startServer() {
-  const app = express();
-  const PORT = Number(process.env.PORT) || 3000;
+process.on("uncaughtException", (err) => {
+  console.error("[Server] Uncaught Exception:", err);
+});
 
-  // Test MySQL/MariaDB connection if configured
-  await testDbConnection();
+process.on("unhandledRejection", (reason) => {
+  console.error("[Server] Unhandled Rejection:", reason);
+});
+
+function createApp() {
+  const app = express();
 
   app.use(express.json({ limit: "20mb" }));
 
-  // Serve uploaded images statically
+  // Serve uploaded images statically (non-fatal if filesystem is read-only)
   const uploadsDir = path.join(process.cwd(), "public", "uploads");
-  if (!fs.existsSync(uploadsDir)) {
-    fs.mkdirSync(uploadsDir, { recursive: true });
+  try {
+    if (!fs.existsSync(uploadsDir)) {
+      fs.mkdirSync(uploadsDir, { recursive: true });
+    }
+  } catch (err: any) {
+    console.warn("[Server] Could not create uploads directory:", err?.message || err);
   }
   app.use("/uploads", express.static(uploadsDir));
 
@@ -165,41 +173,78 @@ async function startServer() {
     }
   });
 
-  // Use Vite middleware ONLY when running TypeScript dev server (tsx server.ts)
-  const entryScript = process.argv[1] || "";
-  const isBundledServer =
-    entryScript.endsWith(".cjs") ||
-    entryScript.endsWith("server.js") ||
-    entryScript.endsWith("app.js");
-  const isProduction = process.env.NODE_ENV === "production" || isBundledServer;
+  return app;
+}
 
-  if (!isProduction) {
+function startServer() {
+  const app = createApp();
+
+  // Only run Vite dev middleware when explicitly executed via `tsx server.ts` in development.
+  // Under Hostinger LiteSpeed `lsnode`, process.argv[1] may be `/usr/local/lsws/fcgi-bin/lsnode.js`
+  // and NODE_ENV may be unset — checking for `server.ts` ensures production NEVER imports Vite.
+  const entryScript = process.argv[1] || "";
+  const isDevTsx =
+    entryScript.endsWith("server.ts") &&
+    process.env.NODE_ENV !== "production" &&
+    process.env.IS_BUNDLED_SERVER !== "true";
+  const isProduction = !isDevTsx;
+
+  if (isProduction) {
+    const candidateDistDir = typeof __dirname !== "undefined" ? path.resolve(__dirname) : "";
+    const candidateDistCwd = path.join(process.cwd(), "dist");
+    const distPath =
+      candidateDistDir && fs.existsSync(path.join(candidateDistDir, "index.html"))
+        ? candidateDistDir
+        : fs.existsSync(path.join(candidateDistCwd, "index.html"))
+          ? candidateDistCwd
+          : process.cwd();
+
+    app.use(express.static(distPath));
+
+    // Express 5 compatible SPA fallback (never intercept /api/* with index.html)
+    app.use((req, res) => {
+      if (req.path.startsWith("/api/")) {
+        return res.status(404).json({ error: `API route not found: ${req.method} ${req.path}` });
+      }
+      const indexFile = path.join(distPath, "index.html");
+      if (fs.existsSync(indexFile)) {
+        return res.sendFile(indexFile);
+      }
+      return res.status(500).json({ error: "Frontend build (dist/index.html) not found on server." });
+    });
+
+    // Listen synchronously without Number() or "0.0.0.0" so LiteSpeed lsnode / Passenger socket binding works
+    const listenTarget = process.env.PORT || 3000;
+    app.listen(listenTarget, () => {
+      console.log(`Server running in production mode on port ${listenTarget}`);
+    });
+
+    // Warm up MySQL connection asynchronously so startup is never blocked
+    testDbConnection().catch((err) => {
+      console.warn("[MySQL] Background startup check failed:", err?.message || err);
+    });
+    return;
+  }
+
+  // Local TypeScript development server (tsx server.ts)
+  (async () => {
     const { createServer: createViteServer } = await import("vite");
     const vite = await createViteServer({
       server: { middlewareMode: true },
       appType: "spa",
     });
     app.use(vite.middlewares);
-  } else {
-    const candidateDistCwd = path.join(process.cwd(), "dist");
-    const candidateDistDir = typeof __dirname !== "undefined" ? path.resolve(__dirname) : "";
-    const distPath = fs.existsSync(path.join(candidateDistCwd, "index.html"))
-      ? candidateDistCwd
-      : candidateDistDir && fs.existsSync(path.join(candidateDistDir, "index.html"))
-        ? candidateDistDir
-        : process.cwd();
-    app.use(express.static(distPath));
-    // Express 5 compatible SPA fallback (never intercept /api/* with index.html)
-    app.use((req, res) => {
-      if (req.path.startsWith("/api/")) {
-        return res.status(404).json({ error: `API route not found: ${req.method} ${req.path}` });
-      }
-      res.sendFile(path.join(distPath, "index.html"));
-    });
-  }
 
-  app.listen(PORT, "0.0.0.0", () => {
-    console.log(`Server running on http://localhost:${PORT}`);
+    const devPort = Number(process.env.PORT) || 3000;
+    app.listen(devPort, "0.0.0.0", () => {
+      console.log(`Server running on http://localhost:${devPort}`);
+    });
+
+    testDbConnection().catch((err) => {
+      console.warn("[MySQL] Background startup check failed:", err?.message || err);
+    });
+  })().catch((err) => {
+    console.error("[Server] Failed to start dev server:", err);
   });
 }
 

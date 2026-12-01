@@ -2,7 +2,7 @@ import { Router, Request, Response } from 'express';
 import path from 'path';
 import fs from 'fs';
 import multer from 'multer';
-import { v4 as uuidv4 } from 'uuid';
+import { randomUUID as uuidv4 } from 'crypto';
 import { createClient } from '@supabase/supabase-js';
 import { query, execute, getDbPool, isMysqlConfigured, getDbStatus } from './db';
 
@@ -611,8 +611,12 @@ function writeSettingsFile(key: string, value: any) {
 // OUR STORES - MYSQL DATABASE & IMAGE STORAGE (NO SUPABASE)
 // =========================================================================
 const storeUploadsDir = path.join(process.cwd(), 'public', 'uploads');
-if (!fs.existsSync(storeUploadsDir)) {
-  fs.mkdirSync(storeUploadsDir, { recursive: true });
+try {
+  if (!fs.existsSync(storeUploadsDir)) {
+    fs.mkdirSync(storeUploadsDir, { recursive: true });
+  }
+} catch (err: any) {
+  console.warn('[Stores] Could not initialize local uploads dir:', err?.message || err);
 }
 
 const ALLOWED_STORE_MEDIA_MIMES = new Set([

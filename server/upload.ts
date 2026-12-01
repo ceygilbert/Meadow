@@ -2,15 +2,19 @@ import { Router, Request, Response } from 'express';
 import multer from 'multer';
 import path from 'path';
 import fs from 'fs';
-import { v4 as uuidv4 } from 'uuid';
+import { randomUUID as uuidv4 } from 'crypto';
 import { query, execute, isMysqlConfigured } from './db';
 
 export const uploadRouter = Router();
 export const mediaRouter = Router();
 
 const uploadsDir = path.join(process.cwd(), 'public', 'uploads');
-if (!fs.existsSync(uploadsDir)) {
-  fs.mkdirSync(uploadsDir, { recursive: true });
+try {
+  if (!fs.existsSync(uploadsDir)) {
+    fs.mkdirSync(uploadsDir, { recursive: true });
+  }
+} catch (err: any) {
+  console.warn('[Upload] Could not initialize local uploads dir:', err?.message || err);
 }
 
 const ALLOWED_MEDIA_MIMES = new Set([

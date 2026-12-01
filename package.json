@@ -7,6 +7,7 @@
   "scripts": {
     "dev": "tsx server.ts",
     "build": "vite build && esbuild server.ts --bundle --platform=node --format=cjs --packages=external --sourcemap --outfile=dist/server.cjs",
+    "postinstall": "node -e \"const fs=require('fs'),cp=require('child_process');try{if(!fs.existsSync('dist/server.cjs')&&fs.existsSync('node_modules/.bin/vite')){cp.execSync('npm run build',{stdio:'inherit'})}}catch(e){console.warn('[postinstall] build skipped:',e.message)}\"",
     "preview": "vite preview",
     "lint": "tsc --noEmit",
     "start": "node dist/server.cjs"
