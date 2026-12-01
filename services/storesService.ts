@@ -258,7 +258,7 @@ export async function uploadStoreMedia(file: File): Promise<{
   const contentType = res.headers.get('content-type') || '';
   if (!contentType.includes('application/json')) {
     throw new Error(
-      'Backend Node.js API (/api/stores/upload) is not running on this host (server returned HTML instead of JSON). Please start dist/server.cjs in Hostinger Node.js Manager and exclude /api/ in .htaccess.'
+      'Backend API (/api/stores/upload) returned HTML instead of JSON. Please verify /api/ backend is deployed and reachable.'
     );
   }
 
@@ -354,7 +354,7 @@ export async function saveOurStoresSettings(
   const contentType = syncRes.headers.get('content-type') || '';
   if (!contentType.includes('application/json')) {
     throw new Error(
-      'Backend Node.js API (/api/stores/sync) is not running on this host (server returned HTML instead of JSON). Please start dist/server.cjs in Hostinger Node.js Manager.'
+      'Backend API (/api/stores/sync) returned HTML instead of JSON. Please verify /api/ backend is deployed and reachable.'
     );
   }
 

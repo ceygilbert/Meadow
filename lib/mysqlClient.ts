@@ -178,7 +178,7 @@ export class MysqlQueryBuilder<T = any> implements PromiseLike<{ data: T | null;
       const contentType = response.headers.get('content-type') || '';
       if (!contentType.includes('application/json')) {
         throw new Error(
-          `Database API returned non-JSON response (HTTP ${response.status}). Please verify the Node.js backend server is running.`
+          `Database API returned non-JSON response (HTTP ${response.status}). Please verify /api/ backend is deployed and reachable.`
         );
       }
 
@@ -247,7 +247,7 @@ export const mysqlStorage = {
         const contentType = res.headers.get('content-type') || '';
         if (!contentType.includes('application/json')) {
           throw new Error(
-            `Upload API returned non-JSON response (HTTP ${res.status}). Please redeploy the Node.js backend.`
+            `Upload API returned non-JSON response (HTTP ${res.status}). Please verify /api/ backend is deployed and reachable.`
           );
         }
 
