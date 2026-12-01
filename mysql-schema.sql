@@ -187,7 +187,7 @@ CREATE TABLE IF NOT EXISTS `stores` (
   `hours` VARCHAR(255) DEFAULT '',
   `google_maps_url` TEXT DEFAULT NULL,
   `embed_map_url` TEXT DEFAULT NULL,
-  `image_url` TEXT DEFAULT NULL,
+  `image_url` LONGTEXT DEFAULT NULL,
   `description` TEXT DEFAULT NULL,
   `tags` LONGTEXT DEFAULT NULL,
   `features` LONGTEXT DEFAULT NULL,
@@ -195,6 +195,19 @@ CREATE TABLE IF NOT EXISTS `stores` (
   `sort_order` INT DEFAULT 0,
   `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
   `updated_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ---------------------------------------------------------------------
+-- 10b. Table: `store_images` (Uploaded Store Images & Media stored in MySQL)
+-- ---------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS `store_images` (
+  `id` VARCHAR(64) NOT NULL,
+  `filename` VARCHAR(255) NOT NULL,
+  `mimetype` VARCHAR(100) NOT NULL DEFAULT 'image/jpeg',
+  `file_size` INT NOT NULL DEFAULT 0,
+  `data` LONGBLOB NOT NULL,
+  `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 

@@ -1,8 +1,8 @@
 /**
  * Service for Managing Physical Stores & Store Locator Page Settings
- * Syncs seamlessly with Supabase, Backend API, and Hostinger MySQL / MariaDB.
+ * Persists store data and uploaded store images exclusively in MySQL / MariaDB
+ * (`stores`, `store_images`, and `app_settings` tables) — no Supabase.
  */
-import { supabase } from '../lib/supabase';
 
 export interface StoreItem {
   id: string;
@@ -182,8 +182,6 @@ export const DEFAULT_OUR_STORES_SETTINGS: OurStoresSettings = {
 };
 
 const LOCAL_STORAGE_KEY = 'meadow_our_stores_settings';
-const STORES_DB_ID = '00000000-0000-0000-0000-000000000009';
-const STORES_DB_PREFIX = 'OUR_STORES_SETTINGS:';
 export const STORES_UPDATED_EVENT = 'meadow_stores_updated';
 
 function getApiUrl(path: string): string {
@@ -240,13 +238,41 @@ export function getStoredOurStoresSettings(): OurStoresSettings {
 }
 
 /**
- * Fetch authoritative settings from backend/database across all devices and browsers.
+ * Upload a store image or hero video directly into MySQL (`store_images` table).
+ * Never uploads to Supabase Storage.
+ */
+export async function uploadStoreMedia(file: File): Promise<{
+  publicUrl: string;
+  storage: string;
+  id?: string;
+}> {
+  const formData = new FormData();
+  formData.append('file', file);
+
+  const res = await fetch(getApiUrl('/api/stores/upload'), {
+    method: 'POST',
+    body: formData,
+  });
+
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok || !data?.publicUrl) {
+    throw new Error(data?.error || `Upload failed with status ${res.status}`);
+  }
+
+  return {
+    publicUrl: data.publicUrl,
+    storage: data.storage || 'mysql',
+    id: data.id,
+  };
+}
+
+/**
+ * Fetch authoritative store locations & page settings directly from MySQL database.
  */
 export async function fetchOurStoresSettings(): Promise<OurStoresSettings> {
-  // 1. Try reading from backend API (Supabase + MariaDB + file backup)
   try {
-    const res = await fetch(getApiUrl(`/api/settings/our_stores?t=${Date.now()}`), {
-      cache: 'no-store'
+    const res = await fetch(getApiUrl(`/api/stores/page-data?t=${Date.now()}`), {
+      cache: 'no-store',
     });
     if (res.ok) {
       const json = await res.json();
@@ -260,114 +286,55 @@ export async function fetchOurStoresSettings(): Promise<OurStoresSettings> {
       }
     }
   } catch (err) {
-    console.warn('[StoresService] Error fetching stores settings from backend API:', err);
+    console.warn('[StoresService] Error fetching stores from MySQL API:', err);
   }
 
-  // 2. Fallback to direct Supabase query
-  try {
-    const { data, error } = await supabase
-      .from('units')
-      .select('name')
-      .eq('id', STORES_DB_ID)
-      .maybeSingle();
-
-    if (!error && data && typeof data.name === 'string' && data.name.startsWith(STORES_DB_PREFIX)) {
-      const parsed = JSON.parse(data.name.substring(STORES_DB_PREFIX.length));
-      const merged = sanitizeStoresSettings(parsed);
-      if (typeof window !== 'undefined') {
-        localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(merged));
-        window.dispatchEvent(new CustomEvent(STORES_UPDATED_EVENT, { detail: merged }));
-      }
-      return merged;
-    }
-  } catch (err) {
-    console.warn('[StoresService] Error fetching stores settings from Supabase:', err);
-  }
-
-  // 3. Fallback to localStorage
+  // Fallback to localStorage only if backend server is unreachable
   return getStoredOurStoresSettings();
 }
 
 /**
- * Save store settings and store locations to database.
+ * Save store settings and store locations directly to MySQL (`stores` & `app_settings` tables).
  */
-export async function saveOurStoresSettings(settings: OurStoresSettings): Promise<{ success: boolean; message?: string }> {
+export async function saveOurStoresSettings(
+  settings: OurStoresSettings
+): Promise<{ success: boolean; storage?: string; message?: string }> {
   const payload: OurStoresSettings = {
     ...settings,
-    updated_at: new Date().toISOString()
+    updated_at: new Date().toISOString(),
   };
 
-  // 1. Immediate local cache
+  const syncRes = await fetch(getApiUrl('/api/stores/sync'), {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+
+  const json = await syncRes.json().catch(() => ({}));
+  if (!syncRes.ok) {
+    throw new Error(json?.error || `Failed to save stores to MySQL (status ${syncRes.status})`);
+  }
+
+  const savedData = json?.data ? sanitizeStoresSettings(json.data) : payload;
+
   if (typeof window !== 'undefined') {
     try {
-      localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(payload));
-      window.dispatchEvent(new CustomEvent(STORES_UPDATED_EVENT, { detail: payload }));
+      localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(savedData));
+      window.dispatchEvent(new CustomEvent(STORES_UPDATED_EVENT, { detail: savedData }));
     } catch (e) {
       console.warn('Failed to cache stores in localStorage:', e);
     }
   }
 
-  let savedToDb = false;
-
-  // 2. Persist via backend authoritative sync endpoint (saves to Supabase + File + MySQL)
-  try {
-    const syncRes = await fetch(getApiUrl('/api/stores/sync'), {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload)
-    });
-    if (syncRes.ok) {
-      savedToDb = true;
-    }
-  } catch (err: any) {
-    console.warn('[StoresService] Error syncing stores to backend API:', err);
-  }
-
-  // 3. Secondary fallback to /api/settings/our_stores
-  if (!savedToDb) {
-    try {
-      const res = await fetch(getApiUrl('/api/settings/our_stores'), {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ value: payload })
-      });
-      if (res.ok) {
-        savedToDb = true;
-      }
-    } catch (err: any) {
-      console.warn('[StoresService] Error saving to app_settings:', err);
-    }
-  }
-
-  // 4. Tertiary direct Supabase fallback
-  if (!savedToDb) {
-    try {
-      const { error } = await supabase
-        .from('units')
-        .upsert(
-          {
-            id: STORES_DB_ID,
-            name: STORES_DB_PREFIX + JSON.stringify(payload),
-          },
-          { onConflict: 'id' }
-        );
-      if (!error) {
-        savedToDb = true;
-      }
-    } catch (err: any) {
-      console.warn('[StoresService] Direct Supabase fallback error:', err);
-    }
-  }
-
-  if (savedToDb) {
-    return { success: true, message: 'Store locations & page settings saved to database successfully!' };
-  } else {
-    return { success: true, message: 'Settings saved locally and queued for database sync.' };
-  }
+  return {
+    success: true,
+    storage: json?.storage || 'mysql',
+    message: json?.message || 'Store locations & images saved to MySQL database successfully!',
+  };
 }
 
 /**
- * Reset to default stores
+ * Reset stores in MySQL to factory defaults.
  */
 export async function resetOurStoresSettings(): Promise<OurStoresSettings> {
   if (typeof window !== 'undefined') {
@@ -379,10 +346,6 @@ export async function resetOurStoresSettings(): Promise<OurStoresSettings> {
 
   try {
     await fetch(getApiUrl('/api/settings/our_stores'), { method: 'DELETE' });
-  } catch {}
-
-  try {
-    await supabase.from('units').delete().eq('id', STORES_DB_ID);
   } catch {}
 
   return DEFAULT_OUR_STORES_SETTINGS;

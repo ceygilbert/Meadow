@@ -76,9 +76,13 @@ const OurStores: React.FC = () => {
   }, []);
 
   useEffect(() => {
-    fetchOurStoresSettings().then(data => {
-      if (data) setStoresSettings(data);
-    });
+    const syncFromMysql = () => {
+      fetchOurStoresSettings().then(data => {
+        if (data) setStoresSettings(data);
+      });
+    };
+
+    syncFromMysql();
 
     const handleStoresUpdated = (e: any) => {
       if (e.detail) {
@@ -88,8 +92,16 @@ const OurStores: React.FC = () => {
       }
     };
 
+    const handleFocus = () => {
+      syncFromMysql();
+    };
+
     window.addEventListener(STORES_UPDATED_EVENT, handleStoresUpdated);
-    return () => window.removeEventListener(STORES_UPDATED_EVENT, handleStoresUpdated);
+    window.addEventListener('focus', handleFocus);
+    return () => {
+      window.removeEventListener(STORES_UPDATED_EVENT, handleStoresUpdated);
+      window.removeEventListener('focus', handleFocus);
+    };
   }, []);
 
   useEffect(() => {

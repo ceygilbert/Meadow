@@ -34,9 +34,9 @@ import {
   getStoredOurStoresSettings, 
   fetchOurStoresSettings, 
   saveOurStoresSettings, 
-  resetOurStoresSettings 
+  resetOurStoresSettings,
+  uploadStoreMedia
 } from '../../services/storesService';
-import { supabase } from '../../lib/supabase';
 
 const BADGE_PRESETS = [
   { label: 'MEADOW STORE', type: 'meadow', category: 'Meadow Computer' },
@@ -207,7 +207,7 @@ const StoresSettings: React.FC = () => {
     setIsModalOpen(true);
   };
 
-  // Save Modal Form (persists immediately to database so image & detail updates take effect right away)
+  // Save Modal Form (persists immediately to MySQL so image & detail updates take effect right away)
   const handleSaveModalStore = async (e: React.FormEvent) => {
     e.preventDefault();
     if (uploadingImage) {
@@ -240,14 +240,15 @@ const StoresSettings: React.FC = () => {
     setSettings(nextSettings);
     setSaving(true);
     try {
-      await saveOurStoresSettings(nextSettings);
+      const res = await saveOurStoresSettings(nextSettings);
       setOriginalSettings(JSON.parse(JSON.stringify(nextSettings)));
       setIsModalOpen(false);
       showToast(
         'success',
-        editingStoreId
-          ? `Updated "${updatedStore.name}" and saved to database!`
-          : `Added "${updatedStore.name}" and saved to database!`
+        res.message ||
+          (editingStoreId
+            ? `Updated "${updatedStore.name}" in MySQL database!`
+            : `Added "${updatedStore.name}" to MySQL database!`)
       );
     } catch (err: any) {
       showToast('error', 'Failed to save store changes: ' + err.message);
@@ -282,7 +283,7 @@ const StoresSettings: React.FC = () => {
     setStoreForm(prev => ({ ...prev, features: prev.features.filter(f => f !== featToRemove) }));
   };
 
-  // Upload image to /api/upload with direct Supabase Storage fallback
+  // Upload image directly into MySQL (`store_images` table) via /api/stores/upload (NO Supabase)
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>, targetField: 'image' | 'hero_video') => {
     const inputEl = e.target;
     const file = inputEl.files?.[0];
@@ -293,58 +294,24 @@ const StoresSettings: React.FC = () => {
     else setUploadingImage(true);
 
     try {
-      let publicUrl = '';
-
-      // Primary: upload through server /api/upload (persists locally + Supabase generals bucket)
-      try {
-        const formData = new FormData();
-        formData.append('file', file);
-
-        const res = await fetch('/api/upload', {
-          method: 'POST',
-          body: formData,
-        });
-
-        if (res.ok) {
-          const data = await res.json();
-          publicUrl = data.publicUrl || (data.filename ? `/uploads/${data.filename}` : '');
-        }
-      } catch {
-        // Fallback to direct Supabase storage below
-      }
-
-      // Fallback: upload directly to Supabase Storage if /api/upload didn't return a URL
-      if (!publicUrl) {
-        const ext = file.name.split('.').pop()?.toLowerCase() || 'png';
-        const filePath = `stores/store_${Date.now()}_${Math.random().toString(36).substring(2, 8)}.${ext}`;
-        const { error: upErr } = await supabase.storage
-          .from('generals')
-          .upload(filePath, file, { upsert: true });
-
-        if (upErr) {
-          // Try 'products' bucket as secondary fallback
-          const { error: prodErr } = await supabase.storage
-            .from('products')
-            .upload(filePath, file, { upsert: true });
-          if (prodErr) throw prodErr;
-          const { data: pubData } = supabase.storage.from('products').getPublicUrl(filePath);
-          publicUrl = pubData?.publicUrl || '';
-        } else {
-          const { data: pubData } = supabase.storage.from('generals').getPublicUrl(filePath);
-          publicUrl = pubData?.publicUrl || '';
-        }
-      }
-
-      if (!publicUrl) {
-        throw new Error('Failed to obtain uploaded file URL.');
-      }
+      const { publicUrl, storage } = await uploadStoreMedia(file);
 
       if (targetField === 'image') {
         setStoreForm(prev => ({ ...prev, image: publicUrl }));
-        showToast('success', 'Store image uploaded! Click Save to update the live store card.');
+        showToast(
+          'success',
+          storage === 'mysql'
+            ? 'Store image saved to MySQL! Click Save to update the store.'
+            : 'Store image uploaded! Click Save to update the store.'
+        );
       } else {
         setSettings(prev => ({ ...prev, hero_video_url: publicUrl }));
-        showToast('success', 'Hero media uploaded! Click Save to publish.');
+        showToast(
+          'success',
+          storage === 'mysql'
+            ? 'Hero media saved to MySQL! Click Save to publish.'
+            : 'Hero media uploaded! Click Save to publish.'
+        );
       }
     } catch (err: any) {
       showToast('error', 'Upload error: ' + (err.message || 'Upload failed'));

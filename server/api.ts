@@ -1,6 +1,7 @@
 import { Router, Request, Response } from 'express';
 import path from 'path';
 import fs from 'fs';
+import multer from 'multer';
 import { v4 as uuidv4 } from 'uuid';
 import { createClient } from '@supabase/supabase-js';
 import { query, execute, getDbPool, isMysqlConfigured, getDbStatus } from './db';
@@ -448,63 +449,368 @@ function writeSettingsFile(key: string, value: any) {
   }
 }
 
-const OUR_STORES_DB_ID = '00000000-0000-0000-0000-000000000009';
-const OUR_STORES_DB_PREFIX = 'OUR_STORES_SETTINGS:';
-
-async function readStoresFromSupabase(): Promise<any | null> {
-  const sb = getSupabaseServerClient();
-  if (!sb) return null;
-  try {
-    const { data, error } = await sb
-      .from('units')
-      .select('name')
-      .eq('id', OUR_STORES_DB_ID)
-      .maybeSingle();
-    if (!error && data && typeof data.name === 'string' && data.name.startsWith(OUR_STORES_DB_PREFIX)) {
-      return JSON.parse(data.name.substring(OUR_STORES_DB_PREFIX.length));
-    }
-  } catch (e: any) {
-    console.warn('[Stores] Supabase read warning:', e.message);
-  }
-  return null;
+// =========================================================================
+// OUR STORES - MYSQL DATABASE & IMAGE STORAGE (NO SUPABASE)
+// =========================================================================
+const storeUploadsDir = path.join(process.cwd(), 'public', 'uploads');
+if (!fs.existsSync(storeUploadsDir)) {
+  fs.mkdirSync(storeUploadsDir, { recursive: true });
 }
 
-async function writeStoresToSupabase(value: any): Promise<boolean> {
-  const sb = getSupabaseServerClient();
-  if (!sb) return false;
+const ALLOWED_STORE_MEDIA_MIMES = new Set([
+  'image/jpeg',
+  'image/png',
+  'image/webp',
+  'image/gif',
+  'video/mp4',
+  'video/webm',
+]);
+
+const ALLOWED_STORE_MEDIA_EXTS = new Set([
+  '.jpg',
+  '.jpeg',
+  '.png',
+  '.webp',
+  '.gif',
+  '.mp4',
+  '.webm',
+]);
+
+const storeMediaUpload = multer({
+  storage: multer.memoryStorage(),
+  limits: {
+    fileSize: 50 * 1024 * 1024, // 50MB max
+  },
+  fileFilter: (_req, file, cb) => {
+    const ext = path.extname(file.originalname || '').toLowerCase();
+    if (ALLOWED_STORE_MEDIA_MIMES.has(file.mimetype) && ALLOWED_STORE_MEDIA_EXTS.has(ext)) {
+      cb(null, true);
+    } else {
+      cb(new Error('Unsupported file format. Allowed: JPG, PNG, WEBP, GIF, MP4, WEBM.'));
+    }
+  },
+});
+
+function sanitizeStoreUrl(url: unknown): string {
+  if (typeof url !== 'string') return '';
+  const trimmed = url.trim();
+  if (!trimmed) return '';
+  if (
+    trimmed.startsWith('/api/stores/image/') ||
+    trimmed.startsWith('/uploads/') ||
+    trimmed.startsWith('/assets/')
+  ) {
+    return trimmed;
+  }
   try {
-    const { error } = await sb.from('units').upsert(
-      {
-        id: OUR_STORES_DB_ID,
-        name: OUR_STORES_DB_PREFIX + JSON.stringify(value),
-      },
-      { onConflict: 'id' }
+    const parsed = new URL(trimmed);
+    if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
+      return trimmed;
+    }
+  } catch {
+    return '';
+  }
+  return '';
+}
+
+let storesTablesEnsured = false;
+
+async function ensureStoresMysqlTables(): Promise<void> {
+  if (!isMysqlConfigured() || storesTablesEnsured) return;
+  await execute(`
+    CREATE TABLE IF NOT EXISTS \`stores\` (
+      \`id\` VARCHAR(64) NOT NULL,
+      \`name\` VARCHAR(255) NOT NULL,
+      \`badge\` VARCHAR(100) DEFAULT '',
+      \`badge_type\` VARCHAR(50) DEFAULT 'meadow',
+      \`category\` VARCHAR(100) DEFAULT 'Meadow Computer',
+      \`address\` TEXT NOT NULL,
+      \`phone\` VARCHAR(100) DEFAULT '',
+      \`hours\` VARCHAR(255) DEFAULT '',
+      \`google_maps_url\` TEXT DEFAULT NULL,
+      \`embed_map_url\` TEXT DEFAULT NULL,
+      \`image_url\` LONGTEXT DEFAULT NULL,
+      \`description\` TEXT DEFAULT NULL,
+      \`tags\` LONGTEXT DEFAULT NULL,
+      \`features\` LONGTEXT DEFAULT NULL,
+      \`is_active\` TINYINT(1) DEFAULT 1,
+      \`sort_order\` INT DEFAULT 0,
+      \`created_at\` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+      \`updated_at\` TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+      PRIMARY KEY (\`id\`)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+  `);
+
+  await execute(`
+    CREATE TABLE IF NOT EXISTS \`store_images\` (
+      \`id\` VARCHAR(64) NOT NULL,
+      \`filename\` VARCHAR(255) NOT NULL,
+      \`mimetype\` VARCHAR(100) NOT NULL DEFAULT 'image/jpeg',
+      \`file_size\` INT NOT NULL DEFAULT 0,
+      \`data\` LONGBLOB NOT NULL,
+      \`created_at\` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+      PRIMARY KEY (\`id\`)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+  `);
+
+  await execute(`
+    CREATE TABLE IF NOT EXISTS \`app_settings\` (
+      \`setting_key\` VARCHAR(100) NOT NULL,
+      \`setting_value\` LONGTEXT NOT NULL,
+      \`updated_at\` TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+      PRIMARY KEY (\`setting_key\`)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+  `);
+
+  storesTablesEnsured = true;
+}
+
+function parseJsonArray(val: unknown): string[] {
+  if (Array.isArray(val)) return val.map(String);
+  if (typeof val === 'string') {
+    try {
+      const parsed = JSON.parse(val);
+      return Array.isArray(parsed) ? parsed.map(String) : [];
+    } catch {
+      return [];
+    }
+  }
+  return [];
+}
+
+async function readOurStoresFromMysql(): Promise<any | null> {
+  if (!isMysqlConfigured()) return null;
+  await ensureStoresMysqlTables();
+
+  let pageSettings: any = null;
+  try {
+    const settingRows = await query<any>(
+      'SELECT setting_value FROM app_settings WHERE setting_key = ? LIMIT 1',
+      ['our_stores']
     );
-    if (error) {
-      console.warn('[Stores] Supabase write warning:', error.message);
-      return false;
+    if (settingRows.length > 0 && settingRows[0].setting_value) {
+      try {
+        pageSettings = JSON.parse(settingRows[0].setting_value);
+      } catch {
+        pageSettings = null;
+      }
     }
-    return true;
-  } catch (e: any) {
-    console.warn('[Stores] Supabase write warning:', e.message);
-    return false;
+  } catch (err: any) {
+    console.warn('[OurStores MySQL] app_settings read warning:', err.message);
   }
+
+  let mysqlStores: any[] = [];
+  try {
+    const storeRows = await query<any>('SELECT * FROM stores ORDER BY sort_order ASC, name ASC');
+    if (storeRows && storeRows.length > 0) {
+      mysqlStores = storeRows.map((r: any) => ({
+        id: r.id,
+        name: r.name,
+        badge: r.badge || '',
+        badgeType: r.badge_type || 'meadow',
+        category: r.category || 'Meadow Computer',
+        address: r.address || '',
+        phone: r.phone || '',
+        hours: r.hours || '',
+        googleMapsUrl: r.google_maps_url || '',
+        embedMapUrl: r.embed_map_url || '',
+        image: r.image_url || '',
+        description: r.description || '',
+        tags: parseJsonArray(r.tags),
+        features: parseJsonArray(r.features),
+        isActive: r.is_active !== 0,
+        order: r.sort_order ?? 0,
+      }));
+    }
+  } catch (err: any) {
+    console.warn('[OurStores MySQL] stores table read warning:', err.message);
+  }
+
+  if (mysqlStores.length > 0) {
+    return {
+      hero_eyebrow: pageSettings?.hero_eyebrow || 'Store Locator',
+      hero_title: pageSettings?.hero_title || 'Find a Meadow Store Near You',
+      hero_subtitle: pageSettings?.hero_subtitle || "Discover Meadow's physical spaces across Johor",
+      hero_video_url: pageSettings?.hero_video_url || 'https://illuminatelabs.space/assets/locator_vd.mp4',
+      stores: mysqlStores,
+      updated_at: pageSettings?.updated_at || new Date().toISOString(),
+    };
+  }
+
+  return pageSettings;
 }
 
-async function deleteStoresFromSupabase(): Promise<void> {
-  const sb = getSupabaseServerClient();
-  if (!sb) return;
+// POST /api/stores/upload - Save uploaded store image/video directly into MySQL `store_images` table (NO Supabase)
+apiRouter.post('/stores/upload', (req: Request, res: Response) => {
+  storeMediaUpload.single('file')(req, res, async (uploadErr: any) => {
+    if (uploadErr) {
+      return res.status(400).json({ error: uploadErr.message || 'Invalid file upload' });
+    }
+    try {
+      if (!req.file || !req.file.buffer) {
+        return res.status(400).json({ error: 'No file uploaded' });
+      }
+
+      const ext = path.extname(req.file.originalname || '').toLowerCase() || '.png';
+      const safeOriginal = path
+        .basename(req.file.originalname || 'store_image', ext)
+        .replace(/[^a-zA-Z0-9_-]/g, '_')
+        .slice(0, 60);
+      const imageId = uuidv4();
+      const safeFilename = `${safeOriginal}_${Date.now()}${ext}`;
+      const mimetype = ALLOWED_STORE_MEDIA_MIMES.has(req.file.mimetype)
+        ? req.file.mimetype
+        : 'image/jpeg';
+
+      // 1. Primary: Store binary file directly inside MySQL `store_images` table
+      if (isMysqlConfigured()) {
+        await ensureStoresMysqlTables();
+        await execute(
+          `INSERT INTO store_images (id, filename, mimetype, file_size, data)
+           VALUES (?, ?, ?, ?, ?)`,
+          [imageId, safeFilename, mimetype, req.file.size, req.file.buffer]
+        );
+
+        return res.json({
+          success: true,
+          storage: 'mysql',
+          id: imageId,
+          publicUrl: `/api/stores/image/${imageId}`,
+          filename: safeFilename,
+          originalName: req.file.originalname,
+          size: req.file.size,
+          mimetype,
+        });
+      }
+
+      // 2. Local disk fallback ONLY when MySQL is not configured (never Supabase)
+      if (!fs.existsSync(storeUploadsDir)) {
+        fs.mkdirSync(storeUploadsDir, { recursive: true });
+      }
+      const localName = `${imageId}${ext}`;
+      const targetPath = path.resolve(storeUploadsDir, localName);
+      if (!targetPath.startsWith(storeUploadsDir + path.sep)) {
+        return res.status(400).json({ error: 'Invalid upload path' });
+      }
+      fs.writeFileSync(targetPath, req.file.buffer);
+
+      return res.json({
+        success: true,
+        storage: 'local',
+        id: imageId,
+        publicUrl: `/api/stores/image/${imageId}`,
+        localUrl: `/uploads/${localName}`,
+        filename: localName,
+        originalName: req.file.originalname,
+        size: req.file.size,
+        mimetype,
+      });
+    } catch (err: any) {
+      console.error('[Store Image Upload Error]:', err);
+      res.status(500).json({ error: err.message || 'Failed to save store image to MySQL' });
+    }
+  });
+});
+
+// GET /api/stores/image/:id - Serve store image/video directly from MySQL `store_images` table
+apiRouter.get('/stores/image/:id', async (req: Request, res: Response) => {
   try {
-    await sb.from('units').delete().eq('id', OUR_STORES_DB_ID);
-  } catch (e: any) {
-    console.warn('[Stores] Supabase delete warning:', e.message);
+    const rawId = String(req.params.id || '');
+    if (!/^[a-zA-Z0-9_-]{8,64}$/.test(rawId)) {
+      return res.status(400).json({ error: 'Invalid image ID' });
+    }
+
+    // 1. Read directly from MySQL `store_images` table
+    if (isMysqlConfigured()) {
+      try {
+        await ensureStoresMysqlTables();
+        const rows = await query<any>(
+          'SELECT mimetype, data, filename FROM store_images WHERE id = ? LIMIT 1',
+          [rawId]
+        );
+        if (rows.length > 0 && rows[0].data) {
+          const safeMime = ALLOWED_STORE_MEDIA_MIMES.has(rows[0].mimetype)
+            ? rows[0].mimetype
+            : 'application/octet-stream';
+          res.setHeader('Content-Type', safeMime);
+          res.setHeader('X-Content-Type-Options', 'nosniff');
+          res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+          return res.send(rows[0].data);
+        }
+      } catch (dbErr: any) {
+        console.warn('[Store Image MySQL Read Error]:', dbErr.message);
+      }
+    }
+
+    // 2. Fallback to local uploads directory (for non-MySQL local preview)
+    if (fs.existsSync(storeUploadsDir)) {
+      const files = fs.readdirSync(storeUploadsDir);
+      const match = files.find((f) => f.startsWith(`${rawId}.`));
+      if (match) {
+        const resolved = path.resolve(storeUploadsDir, match);
+        if (resolved.startsWith(storeUploadsDir + path.sep) && fs.existsSync(resolved)) {
+          res.setHeader('X-Content-Type-Options', 'nosniff');
+          res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+          return res.sendFile(resolved);
+        }
+      }
+    }
+
+    return res.status(404).json({ error: 'Store image not found' });
+  } catch (err: any) {
+    console.error('[Store Image GET Error]:', err);
+    res.status(500).json({ error: 'Failed to load store image' });
   }
-}
+});
+
+// GET /api/stores/page-data - Authoritative endpoint for Our Stores page (reads from MySQL)
+apiRouter.get('/stores/page-data', async (_req: Request, res: Response) => {
+  try {
+    if (isMysqlConfigured()) {
+      const mysqlData = await readOurStoresFromMysql();
+      if (mysqlData) {
+        writeSettingsFile('our_stores', mysqlData);
+        return res.json({ data: mysqlData, source: 'mysql' });
+      }
+    }
+
+    const fileData = readSettingsFile();
+    if ('our_stores' in fileData && fileData['our_stores']) {
+      return res.json({ data: fileData['our_stores'], source: 'local' });
+    }
+
+    return res.json({ data: null, source: 'empty' });
+  } catch (err: any) {
+    console.error('[Stores Page Data Error]:', err);
+    res.status(500).json({ error: err.message });
+  }
+});
 
 // GET & POST & DELETE /api/settings/:key
 apiRouter.get('/settings/:key', async (req: Request, res: Response) => {
   try {
     const key = String(req.params.key);
+
+    // Special MySQL-first handling for `our_stores` (merges `stores` table + `app_settings`, zero Supabase)
+    if (key === 'our_stores') {
+      if (isMysqlConfigured()) {
+        try {
+          const mysqlData = await readOurStoresFromMysql();
+          if (mysqlData) {
+            writeSettingsFile(key, mysqlData);
+            return res.json({ data: mysqlData, source: 'mysql' });
+          }
+        } catch (dbErr: any) {
+          console.warn('[Settings] MySQL read warning for our_stores:', dbErr.message);
+        }
+      }
+
+      const fileData = readSettingsFile();
+      if (key in fileData) {
+        return res.json({ data: fileData[key], source: 'local' });
+      }
+      return res.json({ data: null });
+    }
 
     // 1. Try MySQL app_settings first if configured
     if (isMysqlConfigured()) {
@@ -526,30 +832,10 @@ apiRouter.get('/settings/:key', async (req: Request, res: Response) => {
       }
     }
 
-    // 2. For our_stores, check Supabase & local file and pick newest by updated_at
+    // 2. Fallback to file storage
     const fileData = readSettingsFile();
-    const localVal = key in fileData ? fileData[key] : null;
-
-    if (key === 'our_stores') {
-      const sbVal = await readStoresFromSupabase();
-      if (sbVal && localVal) {
-        const sbTs = sbVal.updated_at ? new Date(sbVal.updated_at).getTime() : 0;
-        const localTs = localVal.updated_at ? new Date(localVal.updated_at).getTime() : 0;
-        if (sbTs >= localTs) {
-          writeSettingsFile(key, sbVal);
-          return res.json({ data: sbVal });
-        }
-        return res.json({ data: localVal });
-      }
-      if (sbVal) {
-        writeSettingsFile(key, sbVal);
-        return res.json({ data: sbVal });
-      }
-    }
-
-    // 3. Fallback to file storage
-    if (localVal !== null) {
-      return res.json({ data: localVal });
+    if (key in fileData) {
+      return res.json({ data: fileData[key] });
     }
 
     return res.json({ data: null });
@@ -563,30 +849,21 @@ apiRouter.post('/settings/:key', async (req: Request, res: Response) => {
     const key = String(req.params.key);
     const { value } = req.body;
 
-    // 1. Always write to file backup immediately
+    // 1. Persist to MySQL app_settings if configured
+    if (isMysqlConfigured()) {
+      const valStr = typeof value === 'object' ? JSON.stringify(value) : String(value);
+      await execute(
+        `INSERT INTO app_settings (setting_key, setting_value, updated_at)
+         VALUES (?, ?, NOW())
+         ON DUPLICATE KEY UPDATE setting_value = VALUES(setting_value), updated_at = NOW()`,
+        [key, valStr]
+      );
+    }
+
+    // 2. Write local JSON backup
     writeSettingsFile(key, value);
 
-    // 2. Persist to Supabase if key is our_stores
-    if (key === 'our_stores') {
-      await writeStoresToSupabase(value);
-    }
-
-    // 3. Persist to MySQL app_settings if configured
-    if (isMysqlConfigured()) {
-      try {
-        const valStr = typeof value === 'object' ? JSON.stringify(value) : String(value);
-        await execute(
-          `INSERT INTO app_settings (setting_key, setting_value, updated_at)
-           VALUES (?, ?, NOW())
-           ON DUPLICATE KEY UPDATE setting_value = VALUES(setting_value), updated_at = NOW()`,
-          [key, valStr]
-        );
-      } catch (dbErr: any) {
-        console.warn(`[Settings] MySQL write warning for ${key}:`, dbErr.message);
-      }
-    }
-
-    res.json({ success: true, key, value });
+    res.json({ success: true, key, value, storage: isMysqlConfigured() ? 'mysql' : 'local' });
   } catch (err: any) {
     res.status(500).json({ error: err.message });
   }
@@ -601,13 +878,12 @@ apiRouter.delete('/settings/:key', async (req: Request, res: Response) => {
       fs.writeFileSync(SETTINGS_FILE, JSON.stringify(fileData, null, 2), 'utf-8');
     } catch {}
 
-    if (key === 'our_stores') {
-      await deleteStoresFromSupabase();
-    }
-
     if (isMysqlConfigured()) {
       try {
         await execute('DELETE FROM app_settings WHERE setting_key = ?', [key]);
+        if (key === 'our_stores') {
+          await execute('DELETE FROM stores');
+        }
       } catch (e: any) {
         console.warn(`[Settings] DB delete warning for ${key}:`, e.message);
       }
@@ -619,11 +895,12 @@ apiRouter.delete('/settings/:key', async (req: Request, res: Response) => {
   }
 });
 
-// GET /api/stores - Fetch all stores directly from MariaDB stores table
+// GET /api/stores - Fetch all stores directly from MySQL/MariaDB `stores` table (NO Supabase)
 apiRouter.get('/stores', async (_req: Request, res: Response) => {
   try {
     if (isMysqlConfigured()) {
       try {
+        await ensureStoresMysqlTables();
         const rows = await query<any>('SELECT * FROM stores ORDER BY sort_order ASC, name ASC');
         if (rows && rows.length > 0) {
           const parsed = rows.map((r: any) => ({
@@ -639,27 +916,22 @@ apiRouter.get('/stores', async (_req: Request, res: Response) => {
             embedMapUrl: r.embed_map_url || '',
             image: r.image_url || '',
             description: r.description || '',
-            tags: typeof r.tags === 'string' ? JSON.parse(r.tags || '[]') : (r.tags || []),
-            features: typeof r.features === 'string' ? JSON.parse(r.features || '[]') : (r.features || []),
+            tags: parseJsonArray(r.tags),
+            features: parseJsonArray(r.features),
             isActive: r.is_active !== 0,
             order: r.sort_order ?? 0,
           }));
-          return res.json({ data: parsed });
+          return res.json({ data: parsed, source: 'mysql' });
         }
       } catch (dbErr: any) {
         console.warn('[Stores GET] MySQL error:', dbErr.message);
       }
     }
 
-    const sbVal = await readStoresFromSupabase();
-    if (sbVal && Array.isArray(sbVal.stores)) {
-      return res.json({ data: sbVal.stores });
-    }
-
-    // Fallback to settings
+    // Fallback to local settings file only when MySQL is not configured
     const fileData = readSettingsFile();
     if (fileData['our_stores'] && Array.isArray(fileData['our_stores'].stores)) {
-      return res.json({ data: fileData['our_stores'].stores });
+      return res.json({ data: fileData['our_stores'].stores, source: 'local' });
     }
 
     return res.json({ data: [] });
@@ -668,7 +940,7 @@ apiRouter.get('/stores', async (_req: Request, res: Response) => {
   }
 });
 
-// POST /api/stores/sync - Authoritative dual-persistence to Supabase, file backup & MariaDB
+// POST /api/stores/sync - Persist Our Stores directly to MySQL `stores` & `app_settings` tables (NO Supabase)
 apiRouter.post('/stores/sync', async (req: Request, res: Response) => {
   try {
     const payload = req.body;
@@ -676,109 +948,131 @@ apiRouter.post('/stores/sync', async (req: Request, res: Response) => {
       return res.status(400).json({ error: 'Invalid payload' });
     }
 
+    const sanitizedStores = Array.isArray(payload.stores)
+      ? payload.stores.map((st: any, idx: number) => ({
+          ...st,
+          id: String(st.id || `store-${Date.now()}-${idx}`),
+          name: String(st.name || 'Store'),
+          badge: String(st.badge || ''),
+          badgeType: String(st.badgeType || 'meadow'),
+          category: String(st.category || 'Meadow Computer'),
+          address: String(st.address || ''),
+          phone: String(st.phone || ''),
+          hours: String(st.hours || ''),
+          googleMapsUrl: sanitizeStoreUrl(st.googleMapsUrl),
+          embedMapUrl: sanitizeStoreUrl(st.embedMapUrl),
+          image: sanitizeStoreUrl(st.image),
+          description: String(st.description || ''),
+          tags: Array.isArray(st.tags) ? st.tags.map(String) : [],
+          features: Array.isArray(st.features) ? st.features.map(String) : [],
+          isActive: st.isActive !== false,
+          order: typeof st.order === 'number' ? st.order : idx + 1,
+        }))
+      : [];
+
     const enrichedPayload = {
-      ...payload,
-      updated_at: payload.updated_at || new Date().toISOString(),
+      hero_eyebrow: String(payload.hero_eyebrow || 'Store Locator'),
+      hero_title: String(payload.hero_title || 'Find a Meadow Store Near You'),
+      hero_subtitle: String(payload.hero_subtitle || "Discover Meadow's physical spaces across Johor"),
+      hero_video_url: sanitizeStoreUrl(payload.hero_video_url) || 'https://illuminatelabs.space/assets/locator_vd.mp4',
+      stores: sanitizedStores,
+      updated_at: new Date().toISOString(),
     };
 
-    // 1. Dual-write to local JSON fallback
-    writeSettingsFile('our_stores', enrichedPayload);
-
-    // 2. Persist to Supabase database
-    await writeStoresToSupabase(enrichedPayload);
-
     if (isMysqlConfigured()) {
-      // 3. Persist to app_settings
-      try {
+      await ensureStoresMysqlTables();
+
+      // 1. Persist page settings to MySQL `app_settings`
+      await execute(
+        `INSERT INTO app_settings (setting_key, setting_value, updated_at)
+         VALUES ('our_stores', ?, NOW())
+         ON DUPLICATE KEY UPDATE setting_value = VALUES(setting_value), updated_at = NOW()`,
+        [JSON.stringify(enrichedPayload)]
+      );
+
+      // 2. Persist each store item into MySQL `stores` table
+      const storeIds: string[] = [];
+      for (const st of sanitizedStores) {
+        storeIds.push(st.id);
+
         await execute(
-          `INSERT INTO app_settings (setting_key, setting_value, updated_at)
-           VALUES ('our_stores', ?, NOW())
-           ON DUPLICATE KEY UPDATE setting_value = VALUES(setting_value), updated_at = NOW()`,
-          [JSON.stringify(enrichedPayload)]
+          `INSERT INTO stores (
+            id, name, badge, badge_type, category, address, phone, hours, 
+            google_maps_url, embed_map_url, image_url, description, tags, features, 
+            is_active, sort_order
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+          ON DUPLICATE KEY UPDATE
+            name = VALUES(name),
+            badge = VALUES(badge),
+            badge_type = VALUES(badge_type),
+            category = VALUES(category),
+            address = VALUES(address),
+            phone = VALUES(phone),
+            hours = VALUES(hours),
+            google_maps_url = VALUES(google_maps_url),
+            embed_map_url = VALUES(embed_map_url),
+            image_url = VALUES(image_url),
+            description = VALUES(description),
+            tags = VALUES(tags),
+            features = VALUES(features),
+            is_active = VALUES(is_active),
+            sort_order = VALUES(sort_order),
+            updated_at = NOW()`,
+          [
+            st.id,
+            st.name,
+            st.badge,
+            st.badgeType,
+            st.category,
+            st.address,
+            st.phone,
+            st.hours,
+            st.googleMapsUrl,
+            st.embedMapUrl,
+            st.image,
+            st.description,
+            JSON.stringify(st.tags),
+            JSON.stringify(st.features),
+            st.isActive ? 1 : 0,
+            st.order,
+          ]
         );
-      } catch (appErr: any) {
-        console.warn('[Stores Sync] app_settings save warning:', appErr.message);
       }
 
-      // 4. Persist each store item into MariaDB `stores` table
-      if (Array.isArray(enrichedPayload.stores) && enrichedPayload.stores.length > 0) {
-        const storeIds: string[] = [];
-        for (const st of enrichedPayload.stores) {
-          if (!st.id) continue;
-          storeIds.push(st.id);
-
-          const tagsStr = JSON.stringify(Array.isArray(st.tags) ? st.tags : []);
-          const featuresStr = JSON.stringify(Array.isArray(st.features) ? st.features : []);
-          const isActive = st.isActive !== false ? 1 : 0;
-          const sortOrder = typeof st.order === 'number' ? st.order : 0;
-
-          await execute(
-            `INSERT INTO stores (
-              id, name, badge, badge_type, category, address, phone, hours, 
-              google_maps_url, embed_map_url, image_url, description, tags, features, 
-              is_active, sort_order
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-            ON DUPLICATE KEY UPDATE
-              name = VALUES(name),
-              badge = VALUES(badge),
-              badge_type = VALUES(badge_type),
-              category = VALUES(category),
-              address = VALUES(address),
-              phone = VALUES(phone),
-              hours = VALUES(hours),
-              google_maps_url = VALUES(google_maps_url),
-              embed_map_url = VALUES(embed_map_url),
-              image_url = VALUES(image_url),
-              description = VALUES(description),
-              tags = VALUES(tags),
-              features = VALUES(features),
-              is_active = VALUES(is_active),
-              sort_order = VALUES(sort_order),
-              updated_at = NOW()`,
-            [
-              st.id,
-              st.name || 'Store',
-              st.badge || '',
-              st.badgeType || 'meadow',
-              st.category || 'Meadow Computer',
-              st.address || '',
-              st.phone || '',
-              st.hours || '',
-              st.googleMapsUrl || '',
-              st.embedMapUrl || '',
-              st.image || '',
-              st.description || '',
-              tagsStr,
-              featuresStr,
-              isActive,
-              sortOrder
-            ]
-          );
-        }
-
-        // Clean up any stores deleted from UI
-        if (storeIds.length > 0) {
-          try {
-            const placeholders = storeIds.map(() => '?').join(', ');
-            await execute(
-              `DELETE FROM stores WHERE id NOT IN (${placeholders})`,
-              storeIds
-            );
-          } catch (delErr: any) {
-            console.warn('[Stores Sync] Delete cleanup warning:', delErr.message);
-          }
-        }
+      // 3. Remove stores deleted from Admin UI
+      if (storeIds.length > 0) {
+        const placeholders = storeIds.map(() => '?').join(', ');
+        await execute(
+          `DELETE FROM stores WHERE id NOT IN (${placeholders})`,
+          storeIds
+        );
+      } else {
+        await execute('DELETE FROM stores');
       }
+
+      // Update local JSON cache after MySQL commit succeeds
+      writeSettingsFile('our_stores', enrichedPayload);
+
+      return res.json({
+        success: true,
+        storage: 'mysql',
+        message: 'All stores and images saved to MySQL database successfully.',
+        data: enrichedPayload,
+      });
     }
 
-    res.json({
+    // Local fallback when MySQL env vars are not set yet
+    writeSettingsFile('our_stores', enrichedPayload);
+
+    return res.json({
       success: true,
-      message: 'All stores and page data saved to database successfully.',
-      data: enrichedPayload
+      storage: 'local',
+      message: 'Saved locally (MySQL credentials DB_HOST/DB_USER/DB_PASSWORD/DB_NAME not yet configured in .env).',
+      data: enrichedPayload,
     });
   } catch (err: any) {
-    console.error('[Stores Sync Error]:', err);
-    res.status(500).json({ error: err.message });
+    console.error('[Stores Sync MySQL Error]:', err);
+    res.status(500).json({ error: err.message || 'Failed to save stores to MySQL database' });
   }
 });
 
