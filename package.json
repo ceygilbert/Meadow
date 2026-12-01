@@ -3,21 +3,23 @@
   "private": true,
   "version": "0.0.0",
   "type": "module",
-  "main": "dist/server.cjs",
+  "main": "server.js",
   "scripts": {
     "dev": "tsx server.ts",
     "build": "vite build && esbuild server.ts --bundle --platform=node --format=cjs --packages=external --sourcemap --outfile=dist/server.cjs",
     "postinstall": "node -e \"const fs=require('fs'),cp=require('child_process');try{if(!fs.existsSync('dist/server.cjs')&&fs.existsSync('node_modules/.bin/vite')){cp.execSync('npm run build',{stdio:'inherit'})}}catch(e){console.warn('[postinstall] build skipped:',e.message)}\"",
     "preview": "vite preview",
     "lint": "tsc --noEmit",
-    "start": "node dist/server.cjs"
+    "start": "node server.js"
   },
   "dependencies": {
     "@google/genai": "^1.45.0",
     "@stripe/stripe-js": "^9.13.0",
     "@supabase/supabase-js": "^2.99.1",
+    "@vitejs/plugin-react": "^6.0.1",
     "bcryptjs": "^3.0.3",
     "dotenv": "^17.4.2",
+    "esbuild": "^0.27.0",
     "express": "^5.2.1",
     "framer-motion": "^12.36.0",
     "jsonwebtoken": "^9.0.3",
@@ -30,7 +32,8 @@
     "react-is": "^19.0.0",
     "react-router-dom": "^7.13.1",
     "recharts": "^3.8.0",
-    "uuid": "^14.0.2"
+    "uuid": "^14.0.2",
+    "vite": "^8.0.0"
   },
   "devDependencies": {
     "@types/bcryptjs": "^3.0.0",
@@ -39,10 +42,7 @@
     "@types/multer": "^2.3.0",
     "@types/node": "^25.5.0",
     "@types/uuid": "^11.0.0",
-    "@vitejs/plugin-react": "^6.0.1",
-    "esbuild": "^0.27.0",
     "tsx": "^4.23.13",
-    "typescript": "~5.9.3",
-    "vite": "^8.0.0"
+    "typescript": "~5.9.3"
   }
 }
