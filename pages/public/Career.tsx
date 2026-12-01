@@ -120,37 +120,37 @@ const Career: React.FC = () => {
     try {
       const body = new FormData();
       body.append('file', file);
+      body.append('bucket', 'resumes');
 
-      const response = await fetch('/api/upload', {
+      const response = await fetch('/api/upload?bucket=resumes', {
         method: 'POST',
         body
       });
 
-      let publicUrl = '';
-      if (response.ok) {
-        const result = await response.json();
-        publicUrl = result.publicUrl || URL.createObjectURL(file);
-      } else {
-        publicUrl = URL.createObjectURL(file);
+      const contentType = response.headers.get('content-type') || '';
+      const result = contentType.includes('application/json')
+        ? await response.json().catch(() => ({}))
+        : {};
+
+      if (!response.ok || !result.publicUrl) {
+        setResumeAttachment(null);
+        if (fileInputRef.current) fileInputRef.current.value = '';
+        setUploadError(result.error || `Failed to upload resume (HTTP ${response.status}). Please try again.`);
+        return;
       }
 
       setResumeAttachment({
         file,
-        filename: file.name,
+        filename: result.originalName || file.name,
         size: file.size,
-        mimetype: file.type || 'application/octet-stream',
-        publicUrl,
+        mimetype: result.mimetype || file.type || 'application/octet-stream',
+        publicUrl: result.publicUrl,
         uploadedAt: new Date().toISOString()
       });
-    } catch {
-      setResumeAttachment({
-        file,
-        filename: file.name,
-        size: file.size,
-        mimetype: file.type || 'application/octet-stream',
-        publicUrl: URL.createObjectURL(file),
-        uploadedAt: new Date().toISOString()
-      });
+    } catch (err: any) {
+      setResumeAttachment(null);
+      if (fileInputRef.current) fileInputRef.current.value = '';
+      setUploadError(err?.message || 'Network error uploading resume. Please try again.');
     } finally {
       setIsUploadingFile(false);
     }
@@ -197,15 +197,27 @@ const Career: React.FC = () => {
     e.preventDefault();
     setSubmitError(null);
 
-    if (!resumeAttachment) {
-      setUploadError('Please attach your resume before submitting.');
+    if (!formData.fullName.trim() || !formData.email.trim()) {
+      setSubmitError('Please fill in your full name and email address.');
+      return;
+    }
+
+    if (!resumeAttachment || !resumeAttachment.publicUrl || resumeAttachment.publicUrl.startsWith('blob:')) {
+      setUploadError('Please upload your resume attachment before submitting.');
       return;
     }
 
     setIsSubmitting(true);
     try {
       const payload = {
-        ...formData,
+        fullName: formData.fullName.trim(),
+        email: formData.email.trim(),
+        phone: formData.phone.trim(),
+        position: formData.position,
+        employmentType: formData.employmentType,
+        preferredBranch: formData.preferredBranch,
+        earliestStartDate: formData.earliestStartDate,
+        coverLetter: formData.coverLetter.trim(),
         resume: {
           filename: resumeAttachment.filename,
           size: resumeAttachment.size,
@@ -220,24 +232,10 @@ const Career: React.FC = () => {
       if (result.success && result.data) {
         setSubmittedApplication(result.data);
       } else {
-        setSubmittedApplication({
-          id: `APP-${Date.now().toString().slice(-6)}`,
-          ...payload,
-          submittedAt: new Date().toISOString()
-        });
+        setSubmitError(result.error || 'Unable to save your application right now. Please try again.');
       }
-    } catch {
-      setSubmittedApplication({
-        id: `APP-${Date.now().toString().slice(-6)}`,
-        ...formData,
-        resume: {
-          filename: resumeAttachment.filename,
-          size: resumeAttachment.size,
-          formattedSize: formatFileSize(resumeAttachment.size),
-          url: resumeAttachment.publicUrl
-        },
-        submittedAt: new Date().toISOString()
-      });
+    } catch (err: any) {
+      setSubmitError(err?.message || 'Network error while submitting application. Please try again.');
     } finally {
       setIsSubmitting(false);
     }
@@ -248,6 +246,16 @@ const Career: React.FC = () => {
     setResumeAttachment(null);
     setUploadError(null);
     setSubmitError(null);
+    setFormData({
+      fullName: profile?.full_name || '',
+      email: user?.email || '',
+      phone: profile?.phone || '',
+      position: DEPARTMENT_OPTIONS[0],
+      employmentType: 'Full-Time',
+      preferredBranch: BRANCH_OPTIONS[0],
+      earliestStartDate: '',
+      coverLetter: ''
+    });
     if (fileInputRef.current) {
       fileInputRef.current.value = '';
     }

@@ -385,55 +385,241 @@ function readOurStoresFromMysql(PDO $pdo): ?array
     return $pageSettings;
 }
 
-function readInboxMessages(PDO $pdo): array
+function ensureInboxMessagesTable(PDO $pdo): void
 {
-    ensureAppSettingsTable($pdo);
-    $dbList = [];
+    static $ensured = false;
+    if ($ensured) {
+        return;
+    }
+    $pdo->exec("
+        CREATE TABLE IF NOT EXISTS `inbox_messages` (
+            `id` VARCHAR(64) NOT NULL,
+            `type` VARCHAR(32) NOT NULL DEFAULT 'career',
+            `full_name` VARCHAR(255) NOT NULL DEFAULT '',
+            `email` VARCHAR(255) NOT NULL DEFAULT '',
+            `phone` VARCHAR(100) DEFAULT '',
+            `subject` VARCHAR(255) DEFAULT '',
+            `position` VARCHAR(255) DEFAULT '',
+            `employment_type` VARCHAR(100) DEFAULT '',
+            `preferred_branch` VARCHAR(255) DEFAULT '',
+            `earliest_start_date` VARCHAR(100) DEFAULT '',
+            `cover_letter` TEXT DEFAULT NULL,
+            `resume_json` LONGTEXT DEFAULT NULL,
+            `source` VARCHAR(255) DEFAULT '',
+            `is_read` TINYINT(1) NOT NULL DEFAULT 0,
+            `is_starred` TINYINT(1) NOT NULL DEFAULT 0,
+            `status` VARCHAR(32) NOT NULL DEFAULT 'unread',
+            `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            `updated_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+            PRIMARY KEY (`id`),
+            INDEX `idx_inbox_type_created` (`type`, `created_at`),
+            INDEX `idx_inbox_status` (`status`)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+    ");
+    $ensured = true;
 
+    // One-time migration from legacy app_settings ('inbox_messages') or units row if table is empty
     try {
-        $stmt = $pdo->prepare('SELECT setting_value FROM app_settings WHERE setting_key = ? LIMIT 1');
-        $stmt->execute(['inbox_messages']);
-        $row = $stmt->fetch(PDO::FETCH_ASSOC);
-        if ($row && !empty($row['setting_value'])) {
-            $parsed = json_decode((string)$row['setting_value'], true);
-            if (is_array($parsed)) {
-                $dbList = $parsed;
-            }
-        } else {
-            // One-time fallback migration from legacy units row
-            $legacyStmt = $pdo->prepare('SELECT name FROM units WHERE id = ? LIMIT 1');
-            $legacyStmt->execute([INBOX_LEGACY_ID]);
-            $legacyRow = $legacyStmt->fetch(PDO::FETCH_ASSOC);
-            if ($legacyRow && is_string($legacyRow['name']) && strpos($legacyRow['name'], INBOX_LEGACY_PREFIX) === 0) {
-                $jsonStr = substr($legacyRow['name'], strlen(INBOX_LEGACY_PREFIX));
-                $parsed = json_decode($jsonStr, true);
+        $count = (int)$pdo->query('SELECT COUNT(*) FROM `inbox_messages`')->fetchColumn();
+        if ($count === 0) {
+            ensureAppSettingsTable($pdo);
+            $legacyList = [];
+            $stmt = $pdo->prepare('SELECT setting_value FROM app_settings WHERE setting_key = ? LIMIT 1');
+            $stmt->execute(['inbox_messages']);
+            $row = $stmt->fetch(PDO::FETCH_ASSOC);
+            if ($row && !empty($row['setting_value'])) {
+                $parsed = json_decode((string)$row['setting_value'], true);
                 if (is_array($parsed)) {
-                    $dbList = $parsed;
+                    $legacyList = $parsed;
+                }
+            }
+            if (empty($legacyList)) {
+                $legacyStmt = $pdo->prepare('SELECT name FROM units WHERE id = ? LIMIT 1');
+                $legacyStmt->execute([INBOX_LEGACY_ID]);
+                $legacyRow = $legacyStmt->fetch(PDO::FETCH_ASSOC);
+                if ($legacyRow && is_string($legacyRow['name']) && strpos($legacyRow['name'], INBOX_LEGACY_PREFIX) === 0) {
+                    $jsonStr = substr($legacyRow['name'], strlen(INBOX_LEGACY_PREFIX));
+                    $parsed = json_decode($jsonStr, true);
+                    if (is_array($parsed)) {
+                        $legacyList = $parsed;
+                    }
+                }
+            }
+            foreach ($legacyList as $item) {
+                if (is_array($item) && !empty($item['id'])) {
+                    insertInboxMessage($pdo, $item);
                 }
             }
         }
-    } catch (Throwable $e) {
-        // Ignore
+    } catch (Throwable $ignore) {
     }
-
-    usort($dbList, static function ($a, $b) {
-        $ta = strtotime((string)($a['createdAt'] ?? '')) ?: 0;
-        $tb = strtotime((string)($b['createdAt'] ?? '')) ?: 0;
-        return $tb <=> $ta;
-    });
-
-    return $dbList;
 }
 
-function saveInboxMessages(PDO $pdo, array $messages): void
+function mapInboxRowToMessage(array $row): array
 {
-    ensureAppSettingsTable($pdo);
+    $resume = null;
+    if (!empty($row['resume_json'])) {
+        $decoded = json_decode((string)$row['resume_json'], true);
+        if (is_array($decoded)) {
+            $resume = $decoded;
+        }
+    }
+
+    $createdAtRaw = (string)($row['created_at'] ?? '');
+    $createdAtIso = $createdAtRaw !== '' ? gmdate('c', strtotime($createdAtRaw) ?: time()) : gmdate('c');
+    $updatedAtRaw = (string)($row['updated_at'] ?? '');
+    $updatedAtIso = $updatedAtRaw !== '' ? gmdate('c', strtotime($updatedAtRaw) ?: time()) : $createdAtIso;
+
+    return [
+        'id' => (string)($row['id'] ?? ''),
+        'type' => (string)($row['type'] ?? 'career'),
+        'fullName' => (string)($row['full_name'] ?? ''),
+        'email' => (string)($row['email'] ?? ''),
+        'phone' => (string)($row['phone'] ?? ''),
+        'subject' => (string)($row['subject'] ?? ''),
+        'position' => (string)($row['position'] ?? ''),
+        'employmentType' => (string)($row['employment_type'] ?? ''),
+        'preferredBranch' => (string)($row['preferred_branch'] ?? ''),
+        'earliestStartDate' => (string)($row['earliest_start_date'] ?? ''),
+        'coverLetter' => (string)($row['cover_letter'] ?? ''),
+        'resume' => $resume,
+        'source' => (string)($row['source'] ?? ''),
+        'isRead' => (bool)($row['is_read'] ?? false),
+        'isStarred' => (bool)($row['is_starred'] ?? false),
+        'status' => (string)($row['status'] ?? 'unread'),
+        'createdAt' => $createdAtIso,
+        'submittedAt' => $createdAtIso,
+        'updatedAt' => $updatedAtIso,
+    ];
+}
+
+function insertInboxMessage(PDO $pdo, array $record): array
+{
+    ensureInboxMessagesTable($pdo);
+
+    $id = !empty($record['id']) ? (string)$record['id'] : uuidV4();
+    $type = (string)($record['type'] ?? 'career');
+    $fullName = trim((string)($record['fullName'] ?? ''));
+    $email = trim((string)($record['email'] ?? ''));
+    $phone = trim((string)($record['phone'] ?? ''));
+    $position = trim((string)($record['position'] ?? ''));
+    $employmentType = trim((string)($record['employmentType'] ?? ''));
+    $preferredBranch = trim((string)($record['preferredBranch'] ?? ''));
+    $earliestStartDate = trim((string)($record['earliestStartDate'] ?? ''));
+    $coverLetter = (string)($record['coverLetter'] ?? '');
+    $resume = $record['resume'] ?? null;
+    $resumeJson = is_array($resume) ? json_encode($resume, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) : null;
+    $subject = trim((string)($record['subject'] ?? ($type === 'career' ? "Job Application: {$position}" : 'Newsletter Subscription')));
+    $source = trim((string)($record['source'] ?? ''));
+    $isRead = !empty($record['isRead']) ? 1 : 0;
+    $isStarred = !empty($record['isStarred']) ? 1 : 0;
+    $status = (string)($record['status'] ?? ($isRead ? 'read' : 'unread'));
+    $createdTs = !empty($record['createdAt']) ? (strtotime((string)$record['createdAt']) ?: time()) : time();
+    $createdAtMysql = gmdate('Y-m-d H:i:s', $createdTs);
+
     $stmt = $pdo->prepare("
-        INSERT INTO app_settings (setting_key, setting_value, updated_at)
-        VALUES ('inbox_messages', ?, NOW())
-        ON DUPLICATE KEY UPDATE setting_value = VALUES(setting_value), updated_at = NOW()
+        INSERT INTO `inbox_messages` (
+            `id`, `type`, `full_name`, `email`, `phone`, `subject`,
+            `position`, `employment_type`, `preferred_branch`, `earliest_start_date`,
+            `cover_letter`, `resume_json`, `source`, `is_read`, `is_starred`, `status`,
+            `created_at`, `updated_at`
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW())
+        ON DUPLICATE KEY UPDATE
+            `full_name` = VALUES(`full_name`),
+            `email` = VALUES(`email`),
+            `phone` = VALUES(`phone`),
+            `subject` = VALUES(`subject`),
+            `position` = VALUES(`position`),
+            `employment_type` = VALUES(`employment_type`),
+            `preferred_branch` = VALUES(`preferred_branch`),
+            `earliest_start_date` = VALUES(`earliest_start_date`),
+            `cover_letter` = VALUES(`cover_letter`),
+            `resume_json` = VALUES(`resume_json`),
+            `source` = VALUES(`source`),
+            `is_read` = VALUES(`is_read`),
+            `is_starred` = VALUES(`is_starred`),
+            `status` = VALUES(`status`),
+            `updated_at` = NOW()
     ");
-    $stmt->execute([json_encode($messages, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)]);
+    $stmt->execute([
+        $id, $type, $fullName, $email, $phone, $subject,
+        $position, $employmentType, $preferredBranch, $earliestStartDate,
+        $coverLetter, $resumeJson, $source, $isRead, $isStarred, $status,
+        $createdAtMysql,
+    ]);
+
+    $fetchStmt = $pdo->prepare('SELECT * FROM `inbox_messages` WHERE `id` = ? LIMIT 1');
+    $fetchStmt->execute([$id]);
+    $savedRow = $fetchStmt->fetch(PDO::FETCH_ASSOC);
+    return $savedRow ? mapInboxRowToMessage($savedRow) : array_merge($record, ['id' => $id]);
+}
+
+function readInboxMessages(PDO $pdo): array
+{
+    ensureInboxMessagesTable($pdo);
+    $stmt = $pdo->query('SELECT * FROM `inbox_messages` ORDER BY `created_at` DESC');
+    $rows = $stmt ? $stmt->fetchAll(PDO::FETCH_ASSOC) : [];
+    return array_map('mapInboxRowToMessage', $rows);
+}
+
+function updateInboxMessageRow(PDO $pdo, string $id, array $updates): ?array
+{
+    ensureInboxMessagesTable($pdo);
+    $fields = [];
+    $params = [];
+
+    if (array_key_exists('isRead', $updates)) {
+        $fields[] = '`is_read` = ?';
+        $params[] = $updates['isRead'] ? 1 : 0;
+    }
+    if (array_key_exists('isStarred', $updates)) {
+        $fields[] = '`is_starred` = ?';
+        $params[] = $updates['isStarred'] ? 1 : 0;
+    }
+    if (array_key_exists('status', $updates) && is_string($updates['status'])) {
+        $fields[] = '`status` = ?';
+        $params[] = $updates['status'];
+    }
+
+    if (!empty($fields)) {
+        $fields[] = '`updated_at` = NOW()';
+        $params[] = $id;
+        $sql = 'UPDATE `inbox_messages` SET ' . implode(', ', $fields) . ' WHERE `id` = ?';
+        $stmt = $pdo->prepare($sql);
+        $stmt->execute($params);
+    }
+
+    $fetchStmt = $pdo->prepare('SELECT * FROM `inbox_messages` WHERE `id` = ? LIMIT 1');
+    $fetchStmt->execute([$id]);
+    $row = $fetchStmt->fetch(PDO::FETCH_ASSOC);
+    return $row ? mapInboxRowToMessage($row) : null;
+}
+
+function deleteInboxMessageRow(PDO $pdo, string $id): void
+{
+    ensureInboxMessagesTable($pdo);
+    $stmt = $pdo->prepare('DELETE FROM `inbox_messages` WHERE `id` = ?');
+    $stmt->execute([$id]);
+}
+
+function batchInboxMessageRows(PDO $pdo, array $ids, string $action): array
+{
+    ensureInboxMessagesTable($pdo);
+    $cleanIds = array_values(array_filter(array_map('strval', $ids), static fn($v) => $v !== ''));
+    if (!empty($cleanIds)) {
+        $placeholders = implode(', ', array_fill(0, count($cleanIds), '?'));
+        if ($action === 'delete') {
+            $stmt = $pdo->prepare("DELETE FROM `inbox_messages` WHERE `id` IN ({$placeholders})");
+            $stmt->execute($cleanIds);
+        } elseif ($action === 'mark_read') {
+            $stmt = $pdo->prepare("UPDATE `inbox_messages` SET `is_read` = 1, `status` = IF(`status` = 'unread', 'read', `status`), `updated_at` = NOW() WHERE `id` IN ({$placeholders})");
+            $stmt->execute($cleanIds);
+        } elseif ($action === 'mark_unread') {
+            $stmt = $pdo->prepare("UPDATE `inbox_messages` SET `is_read` = 0, `status` = 'unread', `updated_at` = NOW() WHERE `id` IN ({$placeholders})");
+            $stmt->execute($cleanIds);
+        }
+    }
+    return readInboxMessages($pdo);
 }
 
 function verifySupabaseLegacyPassword(string $email, string $password): ?array

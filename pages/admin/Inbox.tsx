@@ -26,6 +26,7 @@ import {
 import {
   InboxMessage,
   InboxMessageStatus,
+  INBOX_UPDATED_EVENT,
   fetchInboxMessages,
   getCachedInboxMessages,
   updateInboxMessage,
@@ -39,6 +40,7 @@ const AdminInbox: React.FC = () => {
   const [messages, setMessages] = useState<InboxMessage[]>(() => getCachedInboxMessages());
   const [loading, setLoading] = useState<boolean>(messages.length === 0);
   const [refreshing, setRefreshing] = useState<boolean>(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<FolderTab>('all');
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -52,12 +54,16 @@ const AdminInbox: React.FC = () => {
     } else if (messages.length === 0) {
       setLoading(true);
     }
+    setLoadError(null);
     try {
       const data = await fetchInboxMessages();
       setMessages(data);
-      if (!selectedId && data.length > 0) {
-        setSelectedId(data[0].id);
-      }
+      setSelectedId((prev) => {
+        if (prev && data.some((m) => m.id === prev)) return prev;
+        return data.length > 0 ? data[0].id : null;
+      });
+    } catch (err: any) {
+      setLoadError(err?.message || 'Failed to load inbox messages from database.');
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -66,6 +72,14 @@ const AdminInbox: React.FC = () => {
 
   useEffect(() => {
     loadInbox();
+    const onUpdated = (e: Event) => {
+      const detail = (e as CustomEvent<InboxMessage[]>).detail;
+      if (Array.isArray(detail)) {
+        setMessages(detail);
+      }
+    };
+    window.addEventListener(INBOX_UPDATED_EVENT, onUpdated);
+    return () => window.removeEventListener(INBOX_UPDATED_EVENT, onUpdated);
   }, []);
 
   // Counts for tabs and stats
@@ -260,6 +274,22 @@ const AdminInbox: React.FC = () => {
           </button>
         </div>
       </div>
+
+      {loadError && (
+        <div className="bg-rose-50 border border-rose-200 text-rose-700 rounded-xl px-4 py-3 text-xs font-semibold flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2">
+            <AlertTriangle size={15} className="shrink-0" />
+            <span>{loadError}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => loadInbox(true)}
+            className="px-3 py-1 rounded-lg bg-rose-600 text-white font-bold hover:bg-rose-500 cursor-pointer shrink-0"
+          >
+            Retry
+          </button>
+        </div>
+      )}
 
       {/* Summary Stats */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">

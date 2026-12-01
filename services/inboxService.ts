@@ -64,24 +64,26 @@ export function getCachedInboxMessages(): InboxMessage[] {
  * Fetch all inbox messages directly from the backend MySQL API (/api/inbox).
  */
 export async function fetchInboxMessages(): Promise<InboxMessage[]> {
-  try {
-    const res = await fetch('/api/inbox', { cache: 'no-store' });
-    const contentType = res.headers.get('content-type') || '';
-    if (res.ok && contentType.includes('application/json')) {
-      const json = await res.json();
-      if (Array.isArray(json.data)) {
-        const finalMessages = [...json.data].sort(
-          (a, b) => new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime()
-        );
-        notifyInboxUpdated(finalMessages);
-        return finalMessages;
-      }
-    }
-  } catch (err) {
-    console.warn('[InboxService] API fetch warning:', err);
+  const res = await fetch(`/api/inbox?_t=${Date.now()}`, {
+    cache: 'no-store',
+    headers: { Accept: 'application/json' },
+  });
+  const contentType = res.headers.get('content-type') || '';
+  if (!res.ok || !contentType.includes('application/json')) {
+    const errText = await res.text().catch(() => '');
+    throw new Error(
+      `Unable to load inbox from database (HTTP ${res.status})${errText ? '' : ''}`
+    );
   }
-
-  return getCachedInboxMessages();
+  const json = await res.json();
+  if (!Array.isArray(json.data)) {
+    throw new Error(json.error || 'Invalid inbox response from server.');
+  }
+  const finalMessages = [...json.data].sort(
+    (a, b) => new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime()
+  );
+  notifyInboxUpdated(finalMessages);
+  return finalMessages;
 }
 
 /**
@@ -100,16 +102,20 @@ export async function submitNewsletterSubscription(
     const res = await fetch('/api/inbox/newsletter', {
       method: 'POST',
       cache: 'no-store',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
       body: JSON.stringify({ email: cleanEmail, source }),
     });
 
-    const json = await res.json().catch(() => ({}));
-    if (res.ok) {
-      await fetchInboxMessages();
+    const contentType = res.headers.get('content-type') || '';
+    const json = contentType.includes('application/json') ? await res.json().catch(() => ({})) : {};
+    if (res.ok && json.success && json.data?.id) {
+      fetchInboxMessages().catch(() => {});
       return { success: true, data: json.data };
     }
-    return { success: false, error: json.error || 'Failed to subscribe to newsletter.' };
+    return {
+      success: false,
+      error: json.error || `Failed to save newsletter subscription (HTTP ${res.status}).`,
+    };
   } catch (err: any) {
     return { success: false, error: err?.message || 'Network error submitting subscription.' };
   }
@@ -133,16 +139,20 @@ export async function submitCareerApplication(payload: {
     const res = await fetch('/api/inbox/career', {
       method: 'POST',
       cache: 'no-store',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
       body: JSON.stringify(payload),
     });
 
-    const json = await res.json().catch(() => ({}));
-    if (res.ok) {
-      await fetchInboxMessages();
+    const contentType = res.headers.get('content-type') || '';
+    const json = contentType.includes('application/json') ? await res.json().catch(() => ({})) : {};
+    if (res.ok && json.success && json.data?.id) {
+      fetchInboxMessages().catch(() => {});
       return { success: true, data: json.data };
     }
-    return { success: false, error: json.error || 'Failed to submit career application.' };
+    return {
+      success: false,
+      error: json.error || `Failed to save career application to database (HTTP ${res.status}).`,
+    };
   } catch (err: any) {
     return { success: false, error: err?.message || 'Network error submitting application.' };
   }

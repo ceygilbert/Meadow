@@ -1324,127 +1324,180 @@ function getSupabaseServerClient() {
   });
 }
 
-async function readInboxMessages(): Promise<any[]> {
-  let dbList: any[] = [];
+let inboxTableEnsured = false;
 
-  // 1. Primary: Read from MySQL app_settings if configured (zero Supabase dependency)
-  if (isMysqlConfigured()) {
-    try {
+async function ensureInboxMessagesTable(): Promise<void> {
+  if (!isMysqlConfigured() || inboxTableEnsured) return;
+  await execute(`
+    CREATE TABLE IF NOT EXISTS \`inbox_messages\` (
+      \`id\` VARCHAR(64) NOT NULL,
+      \`type\` VARCHAR(32) NOT NULL DEFAULT 'career',
+      \`full_name\` VARCHAR(255) NOT NULL DEFAULT '',
+      \`email\` VARCHAR(255) NOT NULL DEFAULT '',
+      \`phone\` VARCHAR(100) DEFAULT '',
+      \`subject\` VARCHAR(255) DEFAULT '',
+      \`position\` VARCHAR(255) DEFAULT '',
+      \`employment_type\` VARCHAR(100) DEFAULT '',
+      \`preferred_branch\` VARCHAR(255) DEFAULT '',
+      \`earliest_start_date\` VARCHAR(100) DEFAULT '',
+      \`cover_letter\` TEXT DEFAULT NULL,
+      \`resume_json\` LONGTEXT DEFAULT NULL,
+      \`source\` VARCHAR(255) DEFAULT '',
+      \`is_read\` TINYINT(1) NOT NULL DEFAULT 0,
+      \`is_starred\` TINYINT(1) NOT NULL DEFAULT 0,
+      \`status\` VARCHAR(32) NOT NULL DEFAULT 'unread',
+      \`created_at\` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      \`updated_at\` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+      PRIMARY KEY (\`id\`),
+      INDEX \`idx_inbox_type_created\` (\`type\`, \`created_at\`),
+      INDEX \`idx_inbox_status\` (\`status\`)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+  `);
+  inboxTableEnsured = true;
+
+  // One-time migration from legacy app_settings ('inbox_messages') or units row if table is empty
+  try {
+    const countRows = await query<any>('SELECT COUNT(*) AS cnt FROM `inbox_messages`');
+    const existingCount = Number(countRows[0]?.cnt || 0);
+    if (existingCount === 0) {
       await ensureAppSettingsTable();
+      let legacyList: any[] = [];
       const rows = await query<any>("SELECT setting_value FROM app_settings WHERE setting_key = 'inbox_messages' LIMIT 1");
       if (rows.length > 0 && rows[0].setting_value) {
         const parsed = JSON.parse(rows[0].setting_value);
-        if (Array.isArray(parsed)) {
-          dbList = parsed;
-        }
-      } else {
-        // Legacy fallback: check MySQL `units` row if `app_settings` doesn't have it yet
+        if (Array.isArray(parsed)) legacyList = parsed;
+      }
+      if (legacyList.length === 0) {
         const legacyRows = await query<any>('SELECT name FROM units WHERE id = ? LIMIT 1', [INBOX_DB_ID]);
         if (legacyRows.length > 0 && typeof legacyRows[0].name === 'string' && legacyRows[0].name.startsWith(INBOX_DB_PREFIX)) {
           const parsed = JSON.parse(legacyRows[0].name.substring(INBOX_DB_PREFIX.length));
-          if (Array.isArray(parsed)) {
-            dbList = parsed;
-          }
+          if (Array.isArray(parsed)) legacyList = parsed;
         }
       }
-    } catch (e: any) {
-      console.warn('[Inbox] MySQL read warning:', e?.message || e);
-    }
-  } else {
-    // Only fall back to Supabase if MySQL is NOT configured
-    const sb = getSupabaseServerClient();
-    if (sb) {
-      try {
-        const { data, error } = await sb
-          .from('units')
-          .select('*')
-          .eq('id', INBOX_DB_ID)
-          .maybeSingle();
-
-        if (!error && data && typeof data.name === 'string' && data.name.startsWith(INBOX_DB_PREFIX)) {
-          const parsed = JSON.parse(data.name.substring(INBOX_DB_PREFIX.length));
-          if (Array.isArray(parsed)) {
-            dbList = parsed;
-          }
+      for (const item of legacyList) {
+        if (item && item.id) {
+          await insertInboxMessage(item);
         }
-      } catch (e) {
-        console.warn('[Inbox] Supabase read warning:', e);
       }
     }
+  } catch (e: any) {
+    console.warn('[Inbox] Migration warning:', e?.message || e);
   }
-
-  // 2. Merge with local settings file if any
-  const fileData = readSettingsFile();
-  const localInbox = Array.isArray(fileData['inbox_messages']) ? fileData['inbox_messages'] : [];
-  const legacyCareer = Array.isArray(fileData['career_applications']) ? fileData['career_applications'] : [];
-
-  const mergedMap = new Map<string, any>();
-
-  for (const item of [...dbList, ...localInbox]) {
-    if (item && item.id) {
-      mergedMap.set(item.id, item);
-    }
-  }
-
-  // Migrate any legacy career_applications entries
-  for (const c of legacyCareer) {
-    if (c && c.id && !mergedMap.has(c.id)) {
-      mergedMap.set(c.id, {
-        id: c.id,
-        type: 'career',
-        fullName: c.fullName || '',
-        email: c.email || '',
-        phone: c.phone || '',
-        position: c.position || 'General Application',
-        employmentType: c.employmentType || 'Full-Time',
-        preferredBranch: c.preferredBranch || 'Any Johor Branch',
-        earliestStartDate: c.earliestStartDate || '',
-        coverLetter: c.coverLetter || '',
-        resume: c.resume || null,
-        isRead: false,
-        isStarred: false,
-        status: 'unread',
-        createdAt: c.submittedAt || new Date().toISOString(),
-      });
-    }
-  }
-
-  const finalItems = Array.from(mergedMap.values()).sort(
-    (a, b) => new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime()
-  );
-
-  return finalItems;
 }
 
-async function saveInboxMessages(messages: any[]): Promise<void> {
-  // 1. Primary: Persist to MySQL app_settings if configured (zero Supabase writes)
-  if (isMysqlConfigured()) {
-    await ensureAppSettingsTable();
-    await execute(
-      `INSERT INTO app_settings (setting_key, setting_value, updated_at)
-       VALUES ('inbox_messages', ?, NOW())
-       ON DUPLICATE KEY UPDATE setting_value = VALUES(setting_value), updated_at = NOW()`,
-      [JSON.stringify(messages)]
-    );
-  } else {
-    const sb = getSupabaseServerClient();
-    if (sb) {
-      try {
-        await sb.from('units').upsert(
-          {
-            id: INBOX_DB_ID,
-            name: INBOX_DB_PREFIX + JSON.stringify(messages),
-          },
-          { onConflict: 'id' }
-        );
-      } catch (e) {
-        console.warn('[Inbox] Supabase write warning:', e);
-      }
+function mapInboxRowToMessage(row: any) {
+  let resume = null;
+  if (row.resume_json) {
+    try {
+      resume = JSON.parse(row.resume_json);
+    } catch {
+      resume = null;
     }
   }
+  const createdAtIso = row.created_at ? new Date(row.created_at).toISOString() : new Date().toISOString();
+  const updatedAtIso = row.updated_at ? new Date(row.updated_at).toISOString() : createdAtIso;
+  return {
+    id: String(row.id || ''),
+    type: String(row.type || 'career'),
+    fullName: String(row.full_name || ''),
+    email: String(row.email || ''),
+    phone: String(row.phone || ''),
+    subject: String(row.subject || ''),
+    position: String(row.position || ''),
+    employmentType: String(row.employment_type || ''),
+    preferredBranch: String(row.preferred_branch || ''),
+    earliestStartDate: String(row.earliest_start_date || ''),
+    coverLetter: String(row.cover_letter || ''),
+    resume,
+    source: String(row.source || ''),
+    isRead: Boolean(row.is_read),
+    isStarred: Boolean(row.is_starred),
+    status: String(row.status || 'unread'),
+    createdAt: createdAtIso,
+    submittedAt: createdAtIso,
+    updatedAt: updatedAtIso,
+  };
+}
 
-  // 2. Write local file backup
-  writeSettingsFile('inbox_messages', messages);
+async function insertInboxMessage(record: any): Promise<any> {
+  if (isMysqlConfigured()) {
+    await ensureInboxMessagesTable();
+    const id = record.id || uuidv4();
+    const type = String(record.type || 'career');
+    const fullName = String(record.fullName || '').trim();
+    const email = String(record.email || '').trim();
+    const phone = String(record.phone || '').trim();
+    const position = String(record.position || '').trim();
+    const employmentType = String(record.employmentType || '').trim();
+    const preferredBranch = String(record.preferredBranch || '').trim();
+    const earliestStartDate = String(record.earliestStartDate || '').trim();
+    const coverLetter = String(record.coverLetter || '');
+    const resumeJson = record.resume ? JSON.stringify(record.resume) : null;
+    const subject = String(record.subject || (type === 'career' ? `Job Application: ${position || 'General Application'}` : 'Newsletter Subscription'));
+    const source = String(record.source || '');
+    const isRead = record.isRead ? 1 : 0;
+    const isStarred = record.isStarred ? 1 : 0;
+    const status = String(record.status || (isRead ? 'read' : 'unread'));
+    const createdDate = record.createdAt ? new Date(record.createdAt) : new Date();
+    const createdAtMysql = (isNaN(createdDate.getTime()) ? new Date() : createdDate)
+      .toISOString()
+      .slice(0, 19)
+      .replace('T', ' ');
+
+    await execute(
+      `INSERT INTO \`inbox_messages\` (
+        \`id\`, \`type\`, \`full_name\`, \`email\`, \`phone\`, \`subject\`,
+        \`position\`, \`employment_type\`, \`preferred_branch\`, \`earliest_start_date\`,
+        \`cover_letter\`, \`resume_json\`, \`source\`, \`is_read\`, \`is_starred\`, \`status\`,
+        \`created_at\`, \`updated_at\`
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW())
+      ON DUPLICATE KEY UPDATE
+        \`full_name\` = VALUES(\`full_name\`),
+        \`email\` = VALUES(\`email\`),
+        \`phone\` = VALUES(\`phone\`),
+        \`subject\` = VALUES(\`subject\`),
+        \`position\` = VALUES(\`position\`),
+        \`employment_type\` = VALUES(\`employment_type\`),
+        \`preferred_branch\` = VALUES(\`preferred_branch\`),
+        \`earliest_start_date\` = VALUES(\`earliest_start_date\`),
+        \`cover_letter\` = VALUES(\`cover_letter\`),
+        \`resume_json\` = VALUES(\`resume_json\`),
+        \`source\` = VALUES(\`source\`),
+        \`is_read\` = VALUES(\`is_read\`),
+        \`is_starred\` = VALUES(\`is_starred\`),
+        \`status\` = VALUES(\`status\`),
+        \`updated_at\` = NOW()`,
+      [
+        id, type, fullName, email, phone, subject,
+        position, employmentType, preferredBranch, earliestStartDate,
+        coverLetter, resumeJson, source, isRead, isStarred, status,
+        createdAtMysql,
+      ]
+    );
+
+    const rows = await query<any>('SELECT * FROM `inbox_messages` WHERE `id` = ? LIMIT 1', [id]);
+    return rows.length > 0 ? mapInboxRowToMessage(rows[0]) : { ...record, id };
+  }
+
+  // Local fallback only when MySQL is not configured
+  const existing = await readInboxMessages();
+  const saved = { ...record, id: record.id || uuidv4() };
+  writeSettingsFile('inbox_messages', [saved, ...existing]);
+  return saved;
+}
+
+async function readInboxMessages(): Promise<any[]> {
+  if (isMysqlConfigured()) {
+    await ensureInboxMessagesTable();
+    const rows = await query<any>('SELECT * FROM `inbox_messages` ORDER BY `created_at` DESC');
+    return rows.map(mapInboxRowToMessage);
+  }
+
+  const fileData = readSettingsFile();
+  const localInbox = Array.isArray(fileData['inbox_messages']) ? fileData['inbox_messages'] : [];
+  return [...localInbox].sort(
+    (a, b) => new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime()
+  );
 }
 
 // GET /api/inbox - Retrieve all inbox messages (Career Resumes + Newsletter Subscriptions)
@@ -1468,9 +1521,7 @@ apiRouter.post('/inbox/newsletter', async (req: Request, res: Response) => {
     }
 
     const cleanEmail = email.trim().toLowerCase();
-    const existing = await readInboxMessages();
-
-    const record = {
+    const record = await insertInboxMessage({
       id: uuidv4(),
       type: 'newsletter',
       fullName: cleanEmail.split('@')[0],
@@ -1481,10 +1532,7 @@ apiRouter.post('/inbox/newsletter', async (req: Request, res: Response) => {
       isStarred: false,
       status: 'unread',
       createdAt: new Date().toISOString(),
-    };
-
-    const updated = [record, ...existing];
-    await saveInboxMessages(updated);
+    });
 
     res.json({
       success: true,
@@ -1501,34 +1549,29 @@ apiRouter.post('/inbox/newsletter', async (req: Request, res: Response) => {
 const handleCareerApply = async (req: Request, res: Response) => {
   try {
     const application = req.body;
-    if (!application || !application.fullName || !application.email) {
+    if (!application || !String(application.fullName || '').trim() || !String(application.email || '').trim()) {
       return res.status(400).json({ error: 'Full name and email are required.' });
     }
 
-    const existing = await readInboxMessages();
-
-    const record = {
+    const position = String(application.position || 'General Application').trim() || 'General Application';
+    const record = await insertInboxMessage({
       id: uuidv4(),
       type: 'career',
-      fullName: application.fullName.trim(),
-      email: application.email.trim(),
-      phone: application.phone || '',
-      position: application.position || 'General Application',
-      employmentType: application.employmentType || 'Full-Time',
-      preferredBranch: application.preferredBranch || 'Any Johor Branch',
-      earliestStartDate: application.earliestStartDate || '',
-      coverLetter: application.coverLetter || '',
+      fullName: String(application.fullName).trim(),
+      email: String(application.email).trim(),
+      phone: String(application.phone || '').trim(),
+      position,
+      employmentType: String(application.employmentType || 'Full-Time').trim() || 'Full-Time',
+      preferredBranch: String(application.preferredBranch || 'Any Johor Branch').trim() || 'Any Johor Branch',
+      earliestStartDate: String(application.earliestStartDate || '').trim(),
+      coverLetter: String(application.coverLetter || ''),
       resume: application.resume || null,
-      subject: `Job Application: ${application.position || 'General Application'}`,
+      subject: `Job Application: ${position}`,
       isRead: false,
       isStarred: false,
       status: 'unread',
       createdAt: new Date().toISOString(),
-      submittedAt: new Date().toISOString(),
-    };
-
-    const updated = [record, ...existing];
-    await saveInboxMessages(updated);
+    });
 
     res.json({
       success: true,
@@ -1549,22 +1592,42 @@ apiRouter.patch('/inbox/:id', async (req: Request, res: Response) => {
   try {
     const { id } = req.params;
     const updates = req.body || {};
-    const existing = await readInboxMessages();
 
+    if (isMysqlConfigured()) {
+      await ensureInboxMessagesTable();
+      const fields: string[] = [];
+      const params: any[] = [];
+      if (updates.isRead !== undefined) {
+        fields.push('`is_read` = ?');
+        params.push(updates.isRead ? 1 : 0);
+      }
+      if (updates.isStarred !== undefined) {
+        fields.push('`is_starred` = ?');
+        params.push(updates.isStarred ? 1 : 0);
+      }
+      if (typeof updates.status === 'string') {
+        fields.push('`status` = ?');
+        params.push(updates.status);
+      }
+      if (fields.length > 0) {
+        fields.push('`updated_at` = NOW()');
+        params.push(id);
+        await execute(`UPDATE \`inbox_messages\` SET ${fields.join(', ')} WHERE \`id\` = ?`, params);
+      }
+      const rows = await query<any>('SELECT * FROM `inbox_messages` WHERE `id` = ? LIMIT 1', [id]);
+      return res.json({ success: true, data: rows.length > 0 ? mapInboxRowToMessage(rows[0]) : null });
+    }
+
+    const existing = await readInboxMessages();
     let updatedRecord: any = null;
     const updatedList = existing.map((item) => {
       if (item.id === id) {
-        updatedRecord = {
-          ...item,
-          ...updates,
-          updatedAt: new Date().toISOString(),
-        };
+        updatedRecord = { ...item, ...updates, updatedAt: new Date().toISOString() };
         return updatedRecord;
       }
       return item;
     });
-
-    await saveInboxMessages(updatedList);
+    writeSettingsFile('inbox_messages', updatedList);
     res.json({ success: true, data: updatedRecord });
   } catch (err: any) {
     res.status(500).json({ error: err.message });
@@ -1579,10 +1642,32 @@ apiRouter.post('/inbox/batch', async (req: Request, res: Response) => {
       return res.status(400).json({ error: 'No message IDs provided' });
     }
 
+    if (isMysqlConfigured()) {
+      await ensureInboxMessagesTable();
+      const cleanIds = ids.map(String).filter(Boolean);
+      if (cleanIds.length > 0) {
+        const placeholders = cleanIds.map(() => '?').join(', ');
+        if (action === 'delete') {
+          await execute(`DELETE FROM \`inbox_messages\` WHERE \`id\` IN (${placeholders})`, cleanIds);
+        } else if (action === 'mark_read') {
+          await execute(
+            `UPDATE \`inbox_messages\` SET \`is_read\` = 1, \`status\` = IF(\`status\` = 'unread', 'read', \`status\`), \`updated_at\` = NOW() WHERE \`id\` IN (${placeholders})`,
+            cleanIds
+          );
+        } else if (action === 'mark_unread') {
+          await execute(
+            `UPDATE \`inbox_messages\` SET \`is_read\` = 0, \`status\` = 'unread', \`updated_at\` = NOW() WHERE \`id\` IN (${placeholders})`,
+            cleanIds
+          );
+        }
+      }
+      const updatedList = await readInboxMessages();
+      return res.json({ success: true, data: updatedList });
+    }
+
     const idSet = new Set(ids);
     const existing = await readInboxMessages();
     let updatedList: any[] = [];
-
     if (action === 'delete') {
       updatedList = existing.filter((item) => !idSet.has(item.id));
     } else if (action === 'mark_read') {
@@ -1596,8 +1681,7 @@ apiRouter.post('/inbox/batch', async (req: Request, res: Response) => {
     } else {
       updatedList = existing;
     }
-
-    await saveInboxMessages(updatedList);
+    writeSettingsFile('inbox_messages', updatedList);
     res.json({ success: true, data: updatedList });
   } catch (err: any) {
     res.status(500).json({ error: err.message });
@@ -1608,9 +1692,14 @@ apiRouter.post('/inbox/batch', async (req: Request, res: Response) => {
 apiRouter.delete('/inbox/:id', async (req: Request, res: Response) => {
   try {
     const { id } = req.params;
+    if (isMysqlConfigured()) {
+      await ensureInboxMessagesTable();
+      await execute('DELETE FROM `inbox_messages` WHERE `id` = ?', [id]);
+      return res.json({ success: true });
+    }
+
     const existing = await readInboxMessages();
-    const updated = existing.filter((item) => item.id !== id);
-    await saveInboxMessages(updated);
+    writeSettingsFile('inbox_messages', existing.filter((item) => item.id !== id));
     res.json({ success: true });
   } catch (err: any) {
     res.status(500).json({ error: err.message });

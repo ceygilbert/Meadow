@@ -63,7 +63,7 @@ if ($method === 'GET' && $route === '/db-status') {
                     $pdo->exec('CREATE OR REPLACE VIEW auth_users AS SELECT id, email, password_hash, role, created_at FROM profiles');
                 } catch (Throwable $ignore) {
                 }
-                foreach (['products', 'categories', 'subcategories', 'brands', 'units', 'orders', 'profiles'] as $tbl) {
+                foreach (['products', 'categories', 'subcategories', 'brands', 'units', 'orders', 'profiles', 'inbox_messages'] as $tbl) {
                     try {
                         $cnt = $pdo->query("SELECT COUNT(*) FROM `{$tbl}`")->fetchColumn();
                         $tableCounts[$tbl] = (int)$cnt;
@@ -944,17 +944,39 @@ if ($method === 'POST' && $route === '/upload') {
             jsonResponse(['error' => 'File exceeds 50MB limit'], 400);
         }
 
-        $allowedExts = ['jpg', 'jpeg', 'png', 'webp', 'gif', 'svg', 'mp4', 'webm', 'pdf', 'doc', 'docx', 'rtf', 'txt'];
-        $allowedMimes = [
-            'image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image/svg+xml',
-            'video/mp4', 'video/webm',
-            'application/pdf', 'application/msword',
-            'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-            'application/rtf', 'text/plain',
+        $canonicalMimeByExt = [
+            'jpg' => 'image/jpeg',
+            'jpeg' => 'image/jpeg',
+            'png' => 'image/png',
+            'webp' => 'image/webp',
+            'gif' => 'image/gif',
+            'svg' => 'image/svg+xml',
+            'mp4' => 'video/mp4',
+            'webm' => 'video/webm',
+            'pdf' => 'application/pdf',
+            'doc' => 'application/msword',
+            'docx' => 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+            'rtf' => 'application/rtf',
+            'txt' => 'text/plain',
+        ];
+        $allowedDetectedMimesByExt = [
+            'jpg' => ['image/jpeg', 'image/pjpeg'],
+            'jpeg' => ['image/jpeg', 'image/pjpeg'],
+            'png' => ['image/png'],
+            'webp' => ['image/webp'],
+            'gif' => ['image/gif'],
+            'svg' => ['image/svg+xml', 'text/plain', 'text/xml', 'application/xml'],
+            'mp4' => ['video/mp4', 'application/octet-stream'],
+            'webm' => ['video/webm', 'application/octet-stream'],
+            'pdf' => ['application/pdf', 'application/x-pdf', 'application/octet-stream'],
+            'doc' => ['application/msword', 'application/x-ole-storage', 'application/CDFV2', 'application/octet-stream'],
+            'docx' => ['application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'application/zip', 'application/x-zip-compressed', 'application/octet-stream'],
+            'rtf' => ['application/rtf', 'text/rtf', 'text/plain', 'application/octet-stream'],
+            'txt' => ['text/plain', 'application/octet-stream'],
         ];
 
         $ext = strtolower(pathinfo($origName, PATHINFO_EXTENSION));
-        if (!in_array($ext, $allowedExts, true)) {
+        if (!isset($canonicalMimeByExt[$ext])) {
             jsonResponse(['error' => 'Unsupported file format. Allowed: JPG, PNG, WEBP, GIF, SVG, MP4, WEBM, PDF, DOC, DOCX, RTF, TXT.'], 400);
         }
 
@@ -969,10 +991,12 @@ if ($method === 'POST' && $route === '/upload') {
                 }
             }
         }
-        if (!in_array($detectedMime, $allowedMimes, true) && !in_array((string)($file['type'] ?? ''), $allowedMimes, true)) {
-            jsonResponse(['error' => 'Unsupported file MIME type.'], 400);
+        $allowedForExt = $allowedDetectedMimesByExt[$ext];
+        $browserMime = (string)($file['type'] ?? '');
+        if (!in_array($detectedMime, $allowedForExt, true) && !in_array($browserMime, $allowedForExt, true)) {
+            jsonResponse(['error' => "Unsupported file MIME type ({$detectedMime}) for .{$ext} file."], 400);
         }
-        $safeMime = in_array($detectedMime, $allowedMimes, true) ? $detectedMime : (string)$file['type'];
+        $safeMime = $canonicalMimeByExt[$ext];
 
         $rawBucket = (string)($_GET['bucket'] ?? $_POST['bucket'] ?? 'general');
         $safeBucket = substr(preg_replace('/[^a-zA-Z0-9_-]/', '_', $rawBucket) ?: 'general', 0, 50);
@@ -1011,7 +1035,7 @@ if ($method === 'POST' && $route === '/upload') {
     }
 }
 
-if ($method === 'GET' && preg_match('#^/media/([a-zA-Z0-9_-]{8,64})$#', $route, $matches)) {
+if (($method === 'GET' || $method === 'HEAD') && preg_match('#^/media/([a-zA-Z0-9_-]{8,64})$#', $route, $matches)) {
     $rawId = $matches[1];
     $errMsg = null;
     $pdo = getPdo($errMsg);
@@ -1031,17 +1055,25 @@ if ($method === 'GET' && preg_match('#^/media/([a-zA-Z0-9_-]{8,64})$#', $route, 
 
             if ($row && isset($row['data']) && $row['data'] !== '') {
                 $mime = (string)($row['mimetype'] ?? 'application/octet-stream');
+                $safeDispName = preg_replace('/[^a-zA-Z0-9._-]/', '_', (string)($row['filename'] ?? 'file')) ?: 'file';
                 if (ob_get_level() > 0) {
                     ob_end_clean();
                 }
                 header('Content-Type: ' . $mime);
                 header('X-Content-Type-Options: nosniff');
-                if ($mime === 'image/svg+xml' || strpos($mime, 'image/') !== 0) {
+                if ($mime === 'image/svg+xml') {
                     header("Content-Security-Policy: default-src 'none'; sandbox");
+                }
+                if ($mime === 'application/pdf' || strpos($mime, 'image/') === 0 || strpos($mime, 'video/') === 0) {
+                    header('Content-Disposition: inline; filename="' . $safeDispName . '"');
+                } else {
+                    header('Content-Disposition: attachment; filename="' . $safeDispName . '"');
                 }
                 header('Cache-Control: public, max-age=31536000, immutable');
                 header('Content-Length: ' . strlen((string)$row['data']));
-                echo $row['data'];
+                if ($method !== 'HEAD') {
+                    echo $row['data'];
+                }
                 exit;
             }
         } catch (Throwable $e) {
@@ -1442,8 +1474,7 @@ if ($method === 'POST' && $route === '/inbox/newsletter') {
         if ($email === '' || strpos($email, '@') === false) {
             jsonResponse(['error' => 'Valid email address is required.'], 400);
         }
-        $existing = readInboxMessages($pdo);
-        $record = [
+        $record = insertInboxMessage($pdo, [
             'id' => uuidV4(),
             'type' => 'newsletter',
             'fullName' => explode('@', $email)[0],
@@ -1454,9 +1485,7 @@ if ($method === 'POST' && $route === '/inbox/newsletter') {
             'isStarred' => false,
             'status' => 'unread',
             'createdAt' => gmdate('c'),
-        ];
-        array_unshift($existing, $record);
-        saveInboxMessages($pdo, $existing);
+        ]);
         jsonResponse(['success' => true, 'message' => 'Subscribed to newsletter successfully.', 'data' => $record]);
     } catch (Throwable $e) {
         jsonResponse(['error' => $e->getMessage()], 500);
@@ -1471,33 +1500,30 @@ if ($method === 'POST' && ($route === '/inbox/career' || $route === '/career/app
     }
     try {
         $app = getJsonBody();
-        if (empty($app['fullName']) || empty($app['email'])) {
+        $fullName = trim((string)($app['fullName'] ?? ''));
+        $email = trim((string)($app['email'] ?? ''));
+        if ($fullName === '' || $email === '') {
             jsonResponse(['error' => 'Full name and email are required.'], 400);
         }
-        $existing = readInboxMessages($pdo);
-        $nowIso = gmdate('c');
-        $position = (string)($app['position'] ?? 'General Application');
-        $record = [
+        $position = trim((string)($app['position'] ?? 'General Application')) ?: 'General Application';
+        $record = insertInboxMessage($pdo, [
             'id' => uuidV4(),
             'type' => 'career',
-            'fullName' => trim((string)$app['fullName']),
-            'email' => trim((string)$app['email']),
-            'phone' => (string)($app['phone'] ?? ''),
+            'fullName' => $fullName,
+            'email' => $email,
+            'phone' => trim((string)($app['phone'] ?? '')),
             'position' => $position,
-            'employmentType' => (string)($app['employmentType'] ?? 'Full-Time'),
-            'preferredBranch' => (string)($app['preferredBranch'] ?? 'Any Johor Branch'),
-            'earliestStartDate' => (string)($app['earliestStartDate'] ?? ''),
+            'employmentType' => trim((string)($app['employmentType'] ?? 'Full-Time')) ?: 'Full-Time',
+            'preferredBranch' => trim((string)($app['preferredBranch'] ?? 'Any Johor Branch')) ?: 'Any Johor Branch',
+            'earliestStartDate' => trim((string)($app['earliestStartDate'] ?? '')),
             'coverLetter' => (string)($app['coverLetter'] ?? ''),
             'resume' => $app['resume'] ?? null,
             'subject' => "Job Application: {$position}",
             'isRead' => false,
             'isStarred' => false,
             'status' => 'unread',
-            'createdAt' => $nowIso,
-            'submittedAt' => $nowIso,
-        ];
-        array_unshift($existing, $record);
-        saveInboxMessages($pdo, $existing);
+            'createdAt' => gmdate('c'),
+        ]);
         jsonResponse(['success' => true, 'message' => 'Career application submitted and saved to database.', 'data' => $record]);
     } catch (Throwable $e) {
         jsonResponse(['error' => $e->getMessage()], 500);
@@ -1518,39 +1544,7 @@ if ($method === 'POST' && $route === '/inbox/batch') {
             jsonResponse(['error' => 'No message IDs provided'], 400);
         }
 
-        $idMap = array_flip(array_map('strval', $ids));
-        $existing = readInboxMessages($pdo);
-        $updated = [];
-
-        if ($action === 'delete') {
-            foreach ($existing as $item) {
-                if (!isset($idMap[(string)($item['id'] ?? '')])) {
-                    $updated[] = $item;
-                }
-            }
-        } elseif ($action === 'mark_read') {
-            foreach ($existing as $item) {
-                if (isset($idMap[(string)($item['id'] ?? '')])) {
-                    $item['isRead'] = true;
-                    if (($item['status'] ?? 'unread') === 'unread') {
-                        $item['status'] = 'read';
-                    }
-                }
-                $updated[] = $item;
-            }
-        } elseif ($action === 'mark_unread') {
-            foreach ($existing as $item) {
-                if (isset($idMap[(string)($item['id'] ?? '')])) {
-                    $item['isRead'] = false;
-                    $item['status'] = 'unread';
-                }
-                $updated[] = $item;
-            }
-        } else {
-            $updated = $existing;
-        }
-
-        saveInboxMessages($pdo, $updated);
+        $updated = batchInboxMessageRows($pdo, $ids, $action);
         jsonResponse(['success' => true, 'data' => $updated]);
     } catch (Throwable $e) {
         jsonResponse(['error' => $e->getMessage()], 500);
@@ -1566,17 +1560,7 @@ if ($method === 'PATCH' && preg_match('#^/inbox/([^/]+)$#', $route, $matches)) {
     try {
         $targetId = urldecode($matches[1]);
         $updates = getJsonBody();
-        $existing = readInboxMessages($pdo);
-        $updatedRecord = null;
-        $updatedList = [];
-        foreach ($existing as $item) {
-            if ((string)($item['id'] ?? '') === $targetId) {
-                $item = array_merge($item, $updates, ['updatedAt' => gmdate('c')]);
-                $updatedRecord = $item;
-            }
-            $updatedList[] = $item;
-        }
-        saveInboxMessages($pdo, $updatedList);
+        $updatedRecord = updateInboxMessageRow($pdo, $targetId, $updates);
         jsonResponse(['success' => true, 'data' => $updatedRecord]);
     } catch (Throwable $e) {
         jsonResponse(['error' => $e->getMessage()], 500);
@@ -1591,9 +1575,7 @@ if ($method === 'DELETE' && preg_match('#^/inbox/([^/]+)$#', $route, $matches)) 
     }
     try {
         $targetId = urldecode($matches[1]);
-        $existing = readInboxMessages($pdo);
-        $updated = array_values(array_filter($existing, static fn($item) => (string)($item['id'] ?? '') !== $targetId));
-        saveInboxMessages($pdo, $updated);
+        deleteInboxMessageRow($pdo, $targetId);
         jsonResponse(['success' => true]);
     } catch (Throwable $e) {
         jsonResponse(['error' => $e->getMessage()], 500);
