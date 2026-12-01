@@ -166,9 +166,11 @@ async function startServer() {
   });
 
   // Use Vite middleware ONLY when running TypeScript dev server (tsx server.ts)
+  const entryScript = process.argv[1] || "";
   const isBundledServer =
-    (process.argv[1] || "").endsWith(".cjs") ||
-    (process.argv[1] || "").endsWith("server.js");
+    entryScript.endsWith(".cjs") ||
+    entryScript.endsWith("server.js") ||
+    entryScript.endsWith("app.js");
   const isProduction = process.env.NODE_ENV === "production" || isBundledServer;
 
   if (!isProduction) {
@@ -179,10 +181,13 @@ async function startServer() {
     });
     app.use(vite.middlewares);
   } else {
-    const candidateDist = path.join(process.cwd(), "dist");
-    const distPath = fs.existsSync(path.join(candidateDist, "index.html"))
-      ? candidateDist
-      : process.cwd();
+    const candidateDistCwd = path.join(process.cwd(), "dist");
+    const candidateDistDir = typeof __dirname !== "undefined" ? path.resolve(__dirname) : "";
+    const distPath = fs.existsSync(path.join(candidateDistCwd, "index.html"))
+      ? candidateDistCwd
+      : candidateDistDir && fs.existsSync(path.join(candidateDistDir, "index.html"))
+        ? candidateDistDir
+        : process.cwd();
     app.use(express.static(distPath));
     // Express 5 compatible SPA fallback (never intercept /api/* with index.html)
     app.use((req, res) => {
