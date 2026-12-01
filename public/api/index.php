@@ -508,24 +508,35 @@ if ($method === 'POST' && $route === '/orders') {
     try {
         $pdo->beginTransaction();
         $body = getJsonBody();
-        $orderId = uuidV4();
+        $requestedId = isset($body['id']) ? trim((string)$body['id']) : '';
+        $orderId = ($requestedId !== '' && preg_match('/^[a-zA-Z0-9_-]{4,36}$/', $requestedId))
+            ? $requestedId
+            : uuidV4();
+
+        $customerId = !empty($body['customer_id']) ? (string)$body['customer_id'] : null;
+        $totalAmount = isset($body['total_amount']) ? (float)$body['total_amount'] : 0.0;
+        $paymentStatus = !empty($body['payment_status']) ? substr((string)$body['payment_status'], 0, 50) : 'unpaid';
+        $notes = isset($body['notes']) ? (string)$body['notes'] : null;
 
         $ordStmt = $pdo->prepare(
-            "INSERT INTO orders (id, customer_id, customer_name, customer_email, customer_phone, shipping_address, total_amount, payment_method, status, created_at)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'pending', NOW())"
+            "INSERT INTO orders (id, customer_id, customer_name, customer_email, customer_phone, shipping_address, total_amount, payment_status, payment_method, status, notes, created_at)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?, NOW())"
         );
         $ordStmt->execute([
             $orderId,
-            !empty($body['customer_id']) ? $body['customer_id'] : null,
+            $customerId,
             $body['customer_name'] ?? 'Guest',
             $body['customer_email'] ?? '',
             $body['customer_phone'] ?? '',
             $body['shipping_address'] ?? '',
-            isset($body['total_amount']) ? (float)$body['total_amount'] : 0.0,
+            $totalAmount,
+            $paymentStatus,
             $body['payment_method'] ?? 'manual',
+            $notes,
         ]);
 
         if (isset($body['items']) && is_array($body['items'])) {
+            $checkProdStmt = $pdo->prepare('SELECT id FROM products WHERE id = ? LIMIT 1');
             $itemStmt = $pdo->prepare(
                 'INSERT INTO order_items (id, order_id, product_id, quantity, unit_price, created_at)
                  VALUES (?, ?, ?, ?, ?, NOW())'
@@ -535,8 +546,15 @@ if ($method === 'POST' && $route === '/orders') {
                 if (!is_array($item)) {
                     continue;
                 }
-                $qty = (int)($item['quantity'] ?? 0);
-                $prodId = $item['product_id'] ?? null;
+                $qty = max(1, (int)($item['quantity'] ?? 1));
+                $prodId = !empty($item['product_id']) ? (string)$item['product_id'] : null;
+                if (!$prodId) {
+                    continue;
+                }
+                $checkProdStmt->execute([$prodId]);
+                if (!$checkProdStmt->fetch()) {
+                    continue;
+                }
                 $itemStmt->execute([
                     uuidV4(),
                     $orderId,
@@ -544,9 +562,15 @@ if ($method === 'POST' && $route === '/orders') {
                     $qty,
                     isset($item['unit_price']) ? (float)$item['unit_price'] : 0.0,
                 ]);
-                if ($prodId) {
-                    $stockStmt->execute([$qty, $prodId]);
-                }
+                $stockStmt->execute([$qty, $prodId]);
+            }
+        }
+
+        if ($customerId) {
+            try {
+                $profStmt = $pdo->prepare('UPDATE profiles SET order_count = COALESCE(order_count, 0) + 1, total_spent = COALESCE(total_spent, 0) + ? WHERE id = ?');
+                $profStmt->execute([$totalAmount, $customerId]);
+            } catch (Throwable $ignore) {
             }
         }
 

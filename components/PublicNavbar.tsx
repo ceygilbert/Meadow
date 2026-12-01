@@ -332,14 +332,16 @@ const PublicNavbar: React.FC<PublicNavbarProps> = ({
                 </button>
               </div>
 
-              <Link 
-                to="#" 
-                onClick={(e) => e.preventDefault()}
-                className="px-5 lg:px-7 py-3 bg-slate-900 text-white text-[11px] lg:text-xs font-nav uppercase tracking-[0.25em] rounded-full hover:bg-slate-700 transition-all shadow-md shadow-slate-900/20 flex items-center gap-2 shrink-0 opacity-50 cursor-not-allowed pointer-events-none"
+              <button
+                type="button"
+                disabled
+                aria-disabled="true"
+                tabIndex={-1}
+                className="px-5 lg:px-7 py-3 bg-slate-900 text-white text-[11px] lg:text-xs font-nav uppercase tracking-[0.25em] rounded-full transition-all shadow-md shadow-slate-900/20 flex items-center gap-2 shrink-0 opacity-50 cursor-not-allowed pointer-events-none select-none"
               >
                 <Zap size={16} className="text-rose-400" />
                 Build Your Own PC
-              </Link>
+              </button>
             </div>
 
             {/* Right Action Cluster (Both Mobile & Desktop) */}
@@ -497,10 +499,12 @@ const PublicNavbar: React.FC<PublicNavbarProps> = ({
               {/* Header Action Items in Drawer */}
               <div className="p-3.5 bg-slate-50/90 border-b border-slate-100 space-y-2 shrink-0">
                 {/* Build Your Own PC Feature Card */}
-                <Link 
-                  to="#" 
-                  onClick={(e) => e.preventDefault()}
-                  className="flex items-center justify-between p-3 rounded-xl bg-slate-900 text-white shadow-md transition-transform group opacity-50 cursor-not-allowed pointer-events-none"
+                <button
+                  type="button"
+                  disabled
+                  aria-disabled="true"
+                  tabIndex={-1}
+                  className="w-full text-left flex items-center justify-between p-3 rounded-xl bg-slate-900 text-white shadow-md opacity-50 cursor-not-allowed pointer-events-none select-none"
                 >
                   <div className="flex items-center gap-3">
                     <div className="w-8 h-8 rounded-lg bg-rose-500/20 text-rose-400 flex items-center justify-center shrink-0">
@@ -514,8 +518,8 @@ const PublicNavbar: React.FC<PublicNavbarProps> = ({
                       <div className="text-[10px] text-slate-300">Compatibility checker & live pricing</div>
                     </div>
                   </div>
-                  <ChevronRight size={16} className="text-slate-400 group-hover:text-white transition-colors" />
-                </Link>
+                  <ChevronRight size={16} className="text-slate-400" />
+                </button>
 
                 {/* Categories / Brands Switcher */}
                 <div className="pt-0.5 flex items-center gap-2">

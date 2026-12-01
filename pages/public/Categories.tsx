@@ -38,9 +38,6 @@ import { useCart } from '../../lib/CartContext';
 import { supabase } from '../../lib/supabase';
 import { Category, SubCategory, Profile, Product } from '../../types';
 
-type MenuMode = 'all' | 'story' | 'contact' | 'products';
-const LOGO_URL = "https://hxfftpvzumcvtnzbpegb.supabase.co/storage/v1/object/public/generals/Red%20Full%20Logo.png";
-
 interface CartItem extends Product {
   quantity: number;
 }
@@ -84,9 +81,6 @@ const Categories: React.FC = () => {
   const [selectedCategory, setSelectedCategory] = useState<Category | null>(null);
 
   // Shared UI States
-  const [isFullMenuOpen, setIsFullMenuOpen] = useState(false);
-  const [menuMode, setMenuMode] = useState<MenuMode>('all');
-  const [headerSearch, setHeaderSearch] = useState('');
   const {
     cart,
     cartCount,
@@ -133,18 +127,6 @@ const Categories: React.FC = () => {
     }
   };
 
-  const openMenu = (mode: MenuMode) => {
-    setMenuMode(mode);
-    setIsFullMenuOpen(true);
-  };
-
-  const handleHeaderSearch = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (headerSearch.trim()) {
-      navigate(`/products?search=${encodeURIComponent(headerSearch.trim())}`);
-    }
-  };
-
   if (loading) {
     return (
       <div className="min-h-screen flex flex-col items-center justify-center bg-white gap-6">
@@ -161,44 +143,11 @@ const Categories: React.FC = () => {
   return (
     <div className="min-h-screen bg-white text-slate-900 font-sans selection:bg-blue-100 selection:text-blue-900 overflow-x-hidden">
       
-      {/* Full-Screen Navigation Menu Overlay */}
-      <div className={`fixed inset-0 z-[500] bg-white transition-all duration-700 ease-[cubic-bezier(0.85,0,0.15,1)] ${isFullMenuOpen ? 'translate-y-0' : '-translate-y-full'}`}>
-        <div className="h-full flex flex-col">
-          <div className="h-32 md:h-48 px-6 md:px-12 flex items-center justify-between shrink-0">
-             <Link to="/" onClick={() => setIsFullMenuOpen(false)} className="flex items-center group">
-                <img src={LOGO_URL} className="h-24 md:h-36 w-auto object-contain transition-transform group-hover:scale-105" alt="Meadow" />
-             </Link>
-             <button onClick={() => setIsFullMenuOpen(false)} className="w-14 h-14 bg-slate-900 text-white rounded-full flex items-center justify-center hover:scale-110 transition-transform">
-                <X size={28} />
-             </button>
-          </div>
-          <div className="flex-1 flex flex-col md:flex-row px-6 md:px-24 py-12 gap-12 overflow-y-auto">
-             <div className="flex-1">
-                <p className="text-xs font-black uppercase tracking-[0.4em] text-slate-300 mb-12">Navigation Protocol</p>
-                <nav className="flex flex-col gap-12 md:gap-16">
-                   <Link to="/" onClick={() => setIsFullMenuOpen(false)} className="group flex items-center gap-6">
-                      <span className="text-4xl md:text-7xl font-nav uppercase tracking-tighter text-slate-900">Home</span>
-                      <ArrowUpRight className="text-slate-200 group-hover:text-slate-900 transition-colors" size={32} />
-                   </Link>
-                   <Link to="/customised" onClick={() => setIsFullMenuOpen(false)} className="group flex items-center gap-6">
-                      <span className="text-4xl md:text-7xl font-nav uppercase tracking-tighter text-rose-600 group-hover:italic transition-all">Build Your Own PC</span>
-                      <Zap className="text-rose-500 animate-pulse" size={32} />
-                   </Link>
-                   <Link to="/stores" onClick={() => setIsFullMenuOpen(false)} className="group flex items-center gap-6">
-                      <span className="text-4xl md:text-7xl font-nav uppercase tracking-tighter text-slate-900">Stores</span>
-                      <ArrowUpRight className="text-slate-200 group-hover:text-slate-900 transition-colors" size={32} />
-                   </Link>
-                </nav>
-             </div>
-          </div>
-        </div>
-      </div>
-
       <PublicNavbar 
         user={user}
         profile={profile}
-        cartCount={cart.length}
-        onOpenAuth={() => navigate('/')} 
+        cartCount={cartCount}
+        onOpenAuth={() => navigate('/customer/login')} 
         onOpenCart={() => setIsCartOpen(true)}
         scrolled={scrolled}
       />

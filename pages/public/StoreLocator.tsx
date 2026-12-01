@@ -114,9 +114,6 @@ const StoreLocator: React.FC = () => {
   const [isLocating, setIsLocating] = useState(false);
 
   // Global UI States (Synced from Home)
-  const [isFullMenuOpen, setIsFullMenuOpen] = useState(false);
-  const [menuMode, setMenuMode] = useState<MenuMode>('all');
-  const [headerSearch, setHeaderSearch] = useState('');
   const {
     cart,
     cartCount,
@@ -135,13 +132,6 @@ const StoreLocator: React.FC = () => {
     window.addEventListener('scroll', handleScroll);
     return () => window.removeEventListener('scroll', handleScroll);
   }, []);
-
-  const handleHeaderSearch = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (headerSearch.trim()) {
-      navigate(`/products?search=${encodeURIComponent(headerSearch.trim())}`);
-    }
-  };
 
   const handleUseLocation = () => {
     setIsLocating(true);
@@ -168,102 +158,11 @@ const StoreLocator: React.FC = () => {
   return (
     <div className="flex flex-col h-screen bg-white overflow-hidden font-sans selection:bg-blue-100 selection:text-blue-900">
       
-      {/* Full-Screen Navigation Menu Overlay (Synced with Home) */}
-      <div className={`fixed inset-0 z-[500] bg-white transition-all duration-700 ease-[cubic-bezier(0.85,0,0.15,1)] ${isFullMenuOpen ? 'translate-y-0' : '-translate-y-full'}`}>
-        <div className="h-full flex flex-col">
-          {/* Menu Header */}
-          <div className="h-32 md:h-48 px-6 md:px-12 flex items-center justify-between shrink-0">
-             <Link to="/" onClick={() => setIsFullMenuOpen(false)} className="flex items-center group">
-                <img src="https://illuminatelabs.space/assets/meadow_logo.png" className="h-24 md:h-36 w-auto object-contain transition-transform group-hover:scale-105" alt="Meadow" />
-             </Link>
-             <button 
-                onClick={() => setIsFullMenuOpen(false)}
-                className="w-14 h-14 bg-slate-900 text-white rounded-full flex items-center justify-center hover:scale-110 transition-transform"
-             >
-                <X size={28} />
-             </button>
-          </div>
-
-          <div className="flex-1 flex flex-col md:flex-row px-6 md:px-24 py-12 gap-12 overflow-y-auto overflow-x-hidden">
-             <div className="flex-1">
-                <p className="text-xs font-black uppercase tracking-[0.4em] text-slate-300 mb-12">Navigation Protocol</p>
-                <nav className="flex flex-col gap-12 md:gap-16">
-                   
-                   {/* Story Mode */}
-                   {(menuMode === 'all' || menuMode === 'story') && (
-                     <div className="flex flex-col gap-6 group animate-in slide-in-from-left duration-500">
-                        <div className="flex items-center gap-6">
-                          <span className="text-4xl md:text-7xl font-black uppercase tracking-tighter text-slate-900">Brand Story</span>
-                        </div>
-                        <div className="flex flex-col items-start gap-3 pl-2 md:pl-4 border-l-2 border-slate-100">
-                           <a href="#" onClick={() => setIsFullMenuOpen(false)} className="text-sm md:text-xl font-bold text-slate-400 hover:text-slate-900 transition-colors flex items-center gap-2">
-                              Brand Story <ArrowUpRight size={16} className="opacity-0 group-hover:opacity-100" />
-                           </a>
-                           <a href="#" onClick={() => setIsFullMenuOpen(false)} className="text-sm md:text-xl font-bold text-slate-400 hover:text-slate-900 transition-colors flex items-center gap-2">
-                              Join Our Team <ArrowUpRight size={16} className="opacity-0 group-hover:opacity-100" />
-                           </a>
-                        </div>
-                     </div>
-                   )}
-
-                   {/* Products Mode */}
-                   {(menuMode === 'all' || menuMode === 'products') && (
-                     <Link to="/categories" onClick={() => setIsFullMenuOpen(false)} className="group flex items-center gap-6 animate-in slide-in-from-left duration-500">
-                        <span className="text-4xl md:text-7xl font-black uppercase tracking-tighter text-slate-900 transition-all group-hover:italic group-hover:translate-x-4">Category</span>
-                        <ArrowUpRight className="text-slate-200 group-hover:text-slate-900 transition-colors" size={32} />
-                     </Link>
-                   )}
-
-                   {/* Contact Mode */}
-                   {(menuMode === 'all' || menuMode === 'contact') && (
-                     <div className="flex flex-col gap-6 group animate-in slide-in-from-left duration-500">
-                        <div className="flex items-center gap-6">
-                          <span className="text-4xl md:text-7xl font-black uppercase tracking-tighter text-slate-900">Contact Us</span>
-                        </div>
-                        <div className="flex flex-col items-start gap-3 pl-2 md:pl-4 border-l-2 border-slate-100">
-                           <a href="#" onClick={() => setIsFullMenuOpen(false)} className="text-sm md:text-xl font-bold text-slate-400 hover:text-slate-900 transition-colors flex items-center gap-2">
-                              Inquiry Form <ArrowUpRight size={16} className="opacity-0 group-hover:opacity-100" />
-                           </a>
-                           <Link to="/our-stores" onClick={() => setIsFullMenuOpen(false)} className="text-sm md:text-xl font-bold text-blue-500 hover:text-blue-700 transition-colors flex items-center gap-2">
-                              Our Store <ArrowUpRight size={16} />
-                           </Link>
-                        </div>
-                     </div>
-                   )}
-                   
-                   {menuMode !== 'all' && (
-                     <button 
-                        onClick={() => setMenuMode('all')}
-                        className="text-xs font-black uppercase tracking-widest text-slate-300 hover:text-slate-900 transition-colors flex items-center gap-2 mt-8"
-                     >
-                        <ArrowLeft size={14} /> Back to Full Menu
-                     </button>
-                   )}
-                </nav>
-             </div>
-
-             <div className="hidden lg:flex w-[400px] flex-col justify-end pb-20 gap-8">
-                <div className="aspect-[4/5] bg-slate-50 rounded-[3rem] overflow-hidden border border-slate-100 p-8 flex flex-col justify-between group">
-                   <div className="flex justify-between items-start">
-                      <span className="text-[10px] font-black uppercase tracking-widest text-slate-400">Branch Spotlight</span>
-                      <MapPin className="text-blue-600" />
-                   </div>
-                   <div className="space-y-4">
-                      <h4 className="text-2xl font-black uppercase tracking-tighter leading-none">Johor Jaya <br /> Headquarters</h4>
-                      <p className="text-xs text-slate-400 font-medium">The heart of our technical distribution and high-performance rig calibration.</p>
-                      <button className="text-[10px] font-black uppercase tracking-widest text-blue-600 border-b-2 border-blue-600 pb-1">Get Directions &rarr;</button>
-                   </div>
-                </div>
-             </div>
-          </div>
-        </div>
-      </div>
-
       <PublicNavbar 
         user={user}
         profile={profile}
-        cartCount={cart.length}
-        onOpenAuth={() => navigate('/')} 
+        cartCount={cartCount}
+        onOpenAuth={() => navigate('/customer/login')} 
         onOpenCart={() => setIsCartOpen(true)}
         scrolled={scrolled}
       />

@@ -41,6 +41,7 @@ import {
 import { motion, AnimatePresence } from 'motion/react';
 import { supabase } from '../../lib/supabase';
 import Breadcrumbs from '../../components/Breadcrumbs';
+import PublicNavbar from '../../components/PublicNavbar';
 import Footer from '../../components/Footer';
 import SidebarCart from '../../components/SidebarCart';
 import { useCart } from '../../lib/CartContext';
@@ -50,9 +51,6 @@ import { Product, Brand, Category, Profile, isProductPublished } from '../../typ
 interface CartItem extends Product {
   quantity: number;
 }
-
-type MenuMode = 'all' | 'story' | 'contact' | 'products';
-const LOGO_URL = "https://hxfftpvzumcvtnzbpegb.supabase.co/storage/v1/object/public/generals/Red%20Full%20Logo.png";
 
 import { useAuth } from '../../lib/AuthContext';
 
@@ -179,9 +177,6 @@ const ProductDetails: React.FC = () => {
   const featWireless = getSpec(['Wireless Connectivity', 'Wireless', 'wireless'], 'Wi-Fi 6 (802.11ax) + Bluetooth 5.2');
 
   // Shared UI States (Synced with Home)
-  const [isFullMenuOpen, setIsFullMenuOpen] = useState(false);
-  const [menuMode, setMenuMode] = useState<MenuMode>('all');
-  const [headerSearch, setHeaderSearch] = useState('');
   const {
     cart,
     cartCount,
@@ -449,18 +444,6 @@ const ProductDetails: React.FC = () => {
     setTimeout(() => setIsAdded(false), 2000);
   };
 
-  const openMenu = (mode: MenuMode) => {
-    setMenuMode(mode);
-    setIsFullMenuOpen(true);
-  };
-
-  const handleHeaderSearch = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (headerSearch.trim()) {
-      navigate(`/products?search=${encodeURIComponent(headerSearch.trim())}`);
-    }
-  };
-
   if (loading) {
     return (
       <div className="min-h-screen flex flex-col items-center justify-center bg-white gap-6">
@@ -487,85 +470,14 @@ const ProductDetails: React.FC = () => {
   return (
     <div className="min-h-screen bg-white text-slate-900 font-sans selection:bg-red-100 selection:text-red-900 overflow-x-hidden">
       
-      {/* Full-Screen Navigation Menu Overlay (Synced with Home) */}
-      <div className={`fixed inset-0 z-[500] bg-white transition-all duration-700 ease-[cubic-bezier(0.85,0,0.15,1)] ${isFullMenuOpen ? 'translate-y-0' : '-translate-y-full'}`}>
-        <div className="h-full flex flex-col">
-          <div className="h-32 md:h-48 px-6 md:px-12 flex items-center justify-between shrink-0">
-             <Link to="/" onClick={() => setIsFullMenuOpen(false)} className="flex items-center group">
-                <img src={LOGO_URL} className="h-24 md:h-36 w-auto object-contain transition-transform group-hover:scale-105" alt="Meadow" />
-             </Link>
-             <button onClick={() => setIsFullMenuOpen(false)} className="w-14 h-14 bg-slate-900 text-white rounded-full flex items-center justify-center hover:scale-110 transition-transform">
-                <X size={28} />
-             </button>
-          </div>
-          <div className="flex-1 flex flex-col md:flex-row px-6 md:px-24 py-12 gap-12 overflow-y-auto">
-             <div className="flex-1">
-                <p className="text-xs font-black uppercase tracking-[0.4em] text-slate-300 mb-12">Navigation Protocol</p>
-                <nav className="flex flex-col gap-12 md:gap-16">
-                   <Link to="/categories" onClick={() => setIsFullMenuOpen(false)} className="group flex items-center gap-6">
-                      <span className="text-4xl md:text-7xl font-nav uppercase tracking-tighter text-slate-900">Products</span>
-                      <ArrowUpRight className="text-slate-200 group-hover:text-slate-900 transition-colors" size={32} />
-                   </Link>
-                   <Link to="/customised" onClick={() => setIsFullMenuOpen(false)} className="group flex items-center gap-6">
-                      <span className="text-4xl md:text-7xl font-nav uppercase tracking-tighter text-red-600 group-hover:italic transition-all">Build Your Own PC</span>
-                      <Zap className="text-red-600 animate-pulse" size={32} />
-                   </Link>
-                   <Link to="/our-stores" onClick={() => setIsFullMenuOpen(false)} className="group flex items-center gap-6">
-                      <span className="text-4xl md:text-7xl font-nav uppercase tracking-tighter text-slate-900">Our Store</span>
-                      <ArrowUpRight className="text-slate-200 group-hover:text-slate-900 transition-colors" size={32} />
-                   </Link>
-                </nav>
-             </div>
-          </div>
-        </div>
-      </div>
-
-      {/* Header */}
-      <nav className={`fixed left-0 right-0 z-[100] px-4 md:px-10 pointer-events-none transition-all duration-500 ${scrolled ? 'top-0 py-4 bg-white/80 backdrop-blur-2xl border-b border-slate-100 shadow-lg' : 'top-0'}`}>
-        <div className="max-w-[1440px] mx-auto flex items-center justify-between">
-          <Link to="/" className="flex items-center pointer-events-auto group">
-            <img src={LOGO_URL} className={`w-auto object-contain transition-all duration-500 group-hover:scale-105 ${scrolled ? 'h-14 md:h-20' : 'h-24 md:h-36'}`} alt="Meadow" />
-          </Link>
-          
-          <div className="hidden md:flex items-center bg-white/70 backdrop-blur-3xl border border-white/40 rounded-full px-8 py-3 gap-6 md:gap-8 lg:gap-10 shadow-xl shadow-slate-200/20 pointer-events-auto transition-all hover:bg-white/90 group">
-            <form onSubmit={handleHeaderSearch} className="relative flex items-center">
-              <Search size={18} className="absolute left-5 text-slate-400" />
-              <input 
-                type="text" 
-                placeholder="Search products..." 
-                value={headerSearch}
-                onChange={(e) => setHeaderSearch(e.target.value)}
-                className="bg-slate-100/50 border-none rounded-full py-3 pl-14 pr-8 text-sm font-bold w-48 focus:w-64 transition-all outline-none focus:bg-white focus:ring-1 focus:ring-slate-200"
-              />
-            </form>
-            <Link to="/categories" className="text-sm font-nav uppercase tracking-[0.3em] text-slate-400 hover:text-slate-900 transition-colors">Category</Link>
-            <Link to="/categories" className="text-sm font-nav uppercase tracking-[0.3em] text-slate-400 hover:text-slate-900 transition-colors">Brand</Link>
-            <Link 
-              to="/customised" 
-              className="px-8 py-4 bg-slate-900 text-white text-xs font-nav uppercase tracking-[0.3em] rounded-full hover:bg-red-600 transition-all shadow-lg shadow-slate-900/20 hover:shadow-red-600/30 flex items-center gap-2"
-            >
-              <Zap size={18} className="text-red-500" />
-              Build Your Own PC
-            </Link>
-          </div>
-
-          <div className="flex items-center gap-3 md:gap-6 pointer-events-auto">
-            {!user ? (
-               <button onClick={() => navigate('/customer/login')} className="w-12 h-12 bg-slate-100 text-slate-500 rounded-full flex items-center justify-center hover:bg-[#c5161d] hover:text-white transition-all shadow-sm cursor-pointer" title="Customer Login">
-                 <UserIcon size={20} />
-               </button>
-            ) : (
-               <button onClick={() => navigate(profile?.role === 'admin' ? '/admin/dashboard' : '/customer/dashboard')} className="w-10 h-10 md:w-12 md:h-12 rounded-full border border-slate-200 overflow-hidden shadow-sm">
-                 <img src={profile?.avatar_url || `https://api.dicebear.com/7.x/avataaars/svg?seed=${user.id}`} className="w-full h-full object-cover" />
-               </button>
-            )}
-            <button onClick={() => setIsCartOpen(true)} className="w-14 h-14 md:w-16 md:h-16 bg-slate-900 text-white rounded-full flex items-center justify-center relative shadow-xl hover:scale-105 transition-all">
-              <ShoppingCart size={22} />
-              {cart.length > 0 && <span className="absolute -top-1 -right-1 w-6 h-6 md:w-7 md:h-7 bg-red-600 text-white text-[10px] md:text-xs font-black flex items-center justify-center rounded-full border-2 border-white">{cart.length}</span>}
-            </button>
-          </div>
-        </div>
-      </nav>
+      <PublicNavbar
+        user={user}
+        profile={profile}
+        cartCount={cartCount}
+        onOpenAuth={() => navigate('/customer/login')}
+        onOpenCart={() => setIsCartOpen(true)}
+        scrolled={scrolled}
+      />
 
       {/* Product Content */}
       <main className="pt-24 md:pt-36 pb-20 px-4 md:px-10 max-w-[1440px] mx-auto">

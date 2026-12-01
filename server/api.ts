@@ -525,20 +525,26 @@ apiRouter.post('/orders', async (req: Request, res: Response) => {
     await conn.beginTransaction();
 
     const {
+      id: requestedId,
       customer_id,
       customer_name,
       customer_email,
       customer_phone,
       shipping_address,
       total_amount,
+      payment_status,
       payment_method,
+      notes,
       items,
     } = req.body;
 
-    const orderId = uuidv4();
+    const cleanReqId = typeof requestedId === 'string' ? requestedId.trim() : '';
+    const orderId = /^[a-zA-Z0-9_-]{4,36}$/.test(cleanReqId) ? cleanReqId : uuidv4();
+    const numericTotal = Number(total_amount || 0);
+
     await conn.execute(
-      `INSERT INTO orders (id, customer_id, customer_name, customer_email, customer_phone, shipping_address, total_amount, payment_method, status, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'pending', NOW())`,
+      `INSERT INTO orders (id, customer_id, customer_name, customer_email, customer_phone, shipping_address, total_amount, payment_status, payment_method, status, notes, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?, NOW())`,
       [
         orderId,
         customer_id || null,
@@ -546,26 +552,42 @@ apiRouter.post('/orders', async (req: Request, res: Response) => {
         customer_email || '',
         customer_phone || '',
         shipping_address || '',
-        total_amount || 0.0,
+        numericTotal,
+        payment_status || 'unpaid',
         payment_method || 'manual',
+        notes || null,
       ]
     );
 
     if (Array.isArray(items)) {
       for (const item of items) {
+        if (!item?.product_id) continue;
+        const [prodRows] = await conn.query<any[]>('SELECT id FROM products WHERE id = ? LIMIT 1', [item.product_id]);
+        if (!prodRows || prodRows.length === 0) continue;
+
+        const qty = Math.max(1, Number(item.quantity || 1));
         const itemId = uuidv4();
         await conn.execute(
           `INSERT INTO order_items (id, order_id, product_id, quantity, unit_price, created_at)
            VALUES (?, ?, ?, ?, ?, NOW())`,
-          [itemId, orderId, item.product_id, item.quantity, item.unit_price]
+          [itemId, orderId, item.product_id, qty, Number(item.unit_price || 0)]
         );
 
         // Deduct stock
         await conn.execute(
           `UPDATE products SET stock = GREATEST(0, stock - ?) WHERE id = ?`,
-          [item.quantity, item.product_id]
+          [qty, item.product_id]
         );
       }
+    }
+
+    if (customer_id) {
+      try {
+        await conn.execute(
+          'UPDATE profiles SET order_count = COALESCE(order_count, 0) + 1, total_spent = COALESCE(total_spent, 0) + ? WHERE id = ?',
+          [numericTotal, customer_id]
+        );
+      } catch {}
     }
 
     await conn.commit();

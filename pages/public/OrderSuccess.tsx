@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import PublicNavbar from '../../components/PublicNavbar';
 import StudioNavbar from '../../components/StudioNavbar';
+import { supabase } from '../../lib/supabase';
 
 interface OrderItem {
   id?: string;
@@ -58,34 +59,52 @@ const OrderSuccess: React.FC = () => {
   const [copied, setCopied] = useState(false);
 
   useEffect(() => {
-    try {
-      const existing: OrderData[] = JSON.parse(localStorage.getItem('meadow_orders') || '[]');
-      if (existing && existing.length > 0) {
-        if (orderIdParam) {
-          const found = existing.find(o => o.order_id === orderIdParam);
-          setOrder(found || existing[0]);
-        } else {
-          setOrder(existing[0]);
+    let active = true;
+    const loadOrder = async () => {
+      try {
+        const existing: OrderData[] = JSON.parse(localStorage.getItem('meadow_orders') || '[]');
+        if (existing && existing.length > 0) {
+          const found = orderIdParam ? existing.find(o => o.order_id === orderIdParam) : existing[0];
+          if (found) {
+            if (active) setOrder(found);
+            return;
+          }
         }
-      } else if (orderIdParam) {
-        // Mock fallback if order ID provided without local array
-        setOrder({
-          order_id: orderIdParam,
-          customer_name: "Valued Customer",
-          email: "customer@meadowit.com",
-          phone: "+60 12-345 6789",
-          delivery_method: "Shipping By GDEX",
-          amount: 4999.00,
-          payment_method: "Stripe / Online Gateway",
-          items: [
-            { name: "Custom PC Hardware Build", price: 4999.00, qty: 1 }
-          ],
-          created_at: new Date().toISOString()
-        });
+        if (orderIdParam) {
+          const { data: dbOrder } = await supabase
+            .from('orders')
+            .select('*, order_items(*, products(*))')
+            .eq('id', orderIdParam)
+            .maybeSingle();
+          if (dbOrder && active) {
+            setOrder({
+              order_id: dbOrder.id,
+              customer_name: dbOrder.customer_name || 'Customer',
+              email: dbOrder.customer_email || '',
+              phone: dbOrder.customer_phone || '',
+              address: dbOrder.shipping_address || '',
+              notes: dbOrder.notes || '',
+              amount: Number(dbOrder.total_amount || 0),
+              payment_method: dbOrder.payment_method || 'Online Payment',
+              items: Array.isArray(dbOrder.order_items)
+                ? dbOrder.order_items.map((oi: any) => ({
+                    id: oi.product_id,
+                    name: oi.products?.name || 'Hardware Item',
+                    price: Number(oi.unit_price || oi.products?.price || 0),
+                    quantity: Number(oi.quantity || 1),
+                    image_url: oi.products?.image_url || '',
+                  }))
+                : [],
+              created_at: dbOrder.created_at || new Date().toISOString(),
+            });
+          }
+        }
+      } catch (e) {
+        console.error("Failed to load order detail", e);
       }
-    } catch (e) {
-      console.error("Failed to load order detail", e);
-    }
+    };
+    loadOrder();
+    return () => { active = false; };
   }, [orderIdParam]);
 
   const handleCopyOrderId = () => {

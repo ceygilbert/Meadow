@@ -46,6 +46,7 @@ const FLOAT_COLUMNS = [
     'original_price',
     'sale_price',
     'discount_price',
+    'discount_value',
     'total_amount',
     'total_spent',
     'unit_price',
@@ -59,6 +60,10 @@ const INT_COLUMNS = [
     'stock',
     'order_count',
     'sort_order',
+    'quantity',
+    'change_amount',
+    'previous_stock',
+    'new_stock',
 ];
 
 const LEGACY_UNIT_SETTINGS_MAP = [

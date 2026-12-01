@@ -129,7 +129,7 @@ const LightCheckout: React.FC = () => {
     }
   ];
 
-  const handlePaymentSubmit = () => {
+  const handlePaymentSubmit = async () => {
     setFormError(null);
     if (cartItems.length === 0) {
       setFormError('Your shopping cart is empty. Add products before checking out.');
@@ -161,6 +161,7 @@ const LightCheckout: React.FC = () => {
     const orderId = `ORD-${Date.now().toString().slice(-6)}`;
     setCurrentOrderId(orderId);
 
+    const resolvedMethod = paymentMethod === 'Credit Card' ? 'Stripe Checkout' : paymentMethod;
     const orderData = {
       order_id: orderId,
       customer_name: fullName,
@@ -175,12 +176,44 @@ const LightCheckout: React.FC = () => {
       subtotal: subtotal,
       delivery_fee: deliveryFee,
       total_amount: grandTotal,
-      payment_method: paymentMethod === 'Credit Card' ? 'Stripe Checkout' : paymentMethod,
+      amount: grandTotal,
+      payment_method: resolvedMethod,
       payment_status: paymentMethod === 'Credit Card' ? 'Pending' : 'Completed',
       order_status: 'Processing',
       items: cartItems,
       created_at: new Date().toISOString()
     };
+
+    try {
+      const fullAddress = [address.trim(), postalCode.trim()].filter(Boolean).join(', ');
+      const apiRes = await fetch('/api/orders', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          id: orderId,
+          customer_id: user?.id || null,
+          customer_name: fullName.trim(),
+          customer_email: email.trim(),
+          customer_phone: phone.trim(),
+          shipping_address: fullAddress,
+          total_amount: grandTotal,
+          payment_status: paymentMethod === 'Credit Card' ? 'pending' : 'paid',
+          payment_method: resolvedMethod,
+          notes: notes || '',
+          items: cartItems.map((item) => ({
+            product_id: item.id,
+            quantity: item.quantity || 1,
+            unit_price: Number(item.price || 0),
+          })),
+        }),
+      });
+      if (!apiRes.ok) {
+        const errJson = await apiRes.json().catch(() => ({}));
+        console.warn('LightCheckout MySQL order save warning:', errJson.error || apiRes.status);
+      }
+    } catch (e) {
+      console.error('Failed to persist order to MySQL:', e);
+    }
 
     try {
       const existing = JSON.parse(localStorage.getItem('meadow_orders') || '[]');

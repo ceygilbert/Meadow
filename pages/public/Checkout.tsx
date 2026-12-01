@@ -124,7 +124,7 @@ const Checkout: React.FC = () => {
   }, [navigate]);
 
   const manifestItems = useMemo(() => {
-    const items: Array<{ id: string, name: string, price: number, quantity: number, category: string }> = [];
+    const items: Array<{ id: string, productId?: string, name: string, price: number, quantity: number, category: string }> = [];
     
     Object.keys(selections).forEach(catId => {
       const val = selections[catId];
@@ -134,6 +134,7 @@ const Checkout: React.FC = () => {
         val.forEach((item, idx) => {
           items.push({
             id: `${catId}-${idx}`,
+            productId: item.id,
             name: item.name,
             price: item.price,
             quantity: 1,
@@ -143,6 +144,7 @@ const Checkout: React.FC = () => {
       } else {
         items.push({
           id: catId,
+          productId: val.id,
           name: val.name,
           price: val.price,
           quantity: val.quantity || 1,
@@ -162,7 +164,7 @@ const Checkout: React.FC = () => {
   const grandTotal = subtotal + deliveryFee;
 
 
-  const handlePaymentSubmit = () => {
+  const handlePaymentSubmit = async () => {
     setFormError(null);
     if (!fullName.trim()) {
       setFormError('Please enter your full name.');
@@ -182,6 +184,7 @@ const Checkout: React.FC = () => {
     const orderId = `ORD-${Date.now()}`;
     setCurrentOrderId(orderId);
 
+    const resolvedMethod = paymentMethod === 'Credit Card' ? 'Stripe Checkout' : paymentMethod;
     const orderData = {
       order_id: orderId,
       customer_name: fullName,
@@ -193,10 +196,42 @@ const Checkout: React.FC = () => {
       delivery_method: deliveryMethod,
       branch: selectedBranch,
       amount: grandTotal,
-      payment_method: paymentMethod === 'Credit Card' ? 'Stripe Checkout' : paymentMethod,
+      payment_method: resolvedMethod,
       items: manifestItems,
       created_at: new Date().toISOString()
     };
+
+    try {
+      const shippingSummary = [address, deliveryMethod, selectedBranch].filter(Boolean).join(' | ');
+      const notesSummary = [notes, manifestItems.map(i => `${i.name} x${i.quantity}`).join(', ')].filter(Boolean).join(' | ');
+      const apiRes = await fetch('/api/orders', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          id: orderId,
+          customer_id: user?.id || null,
+          customer_name: fullName.trim(),
+          customer_email: email.trim(),
+          customer_phone: phone.trim(),
+          shipping_address: shippingSummary,
+          total_amount: grandTotal,
+          payment_status: paymentMethod === 'Credit Card' ? 'pending' : 'paid',
+          payment_method: resolvedMethod,
+          notes: notesSummary,
+          items: manifestItems.map((item) => ({
+            product_id: item.productId || item.id,
+            quantity: item.quantity || 1,
+            unit_price: Number(item.price || 0),
+          })),
+        }),
+      });
+      if (!apiRes.ok) {
+        const errJson = await apiRes.json().catch(() => ({}));
+        console.warn('Order MySQL save warning:', errJson.error || apiRes.status);
+      }
+    } catch (e) {
+      console.error('Failed to persist order to MySQL:', e);
+    }
 
     try {
       const existing = JSON.parse(localStorage.getItem('meadow_orders') || '[]');
