@@ -165,8 +165,13 @@ async function startServer() {
     }
   });
 
-  // Vite middleware for development
-  if (process.env.NODE_ENV !== "production") {
+  // Use Vite middleware ONLY when running TypeScript dev server (tsx server.ts)
+  const isBundledServer =
+    (process.argv[1] || "").endsWith(".cjs") ||
+    (process.argv[1] || "").endsWith("server.js");
+  const isProduction = process.env.NODE_ENV === "production" || isBundledServer;
+
+  if (!isProduction) {
     const { createServer: createViteServer } = await import("vite");
     const vite = await createViteServer({
       server: { middlewareMode: true },
