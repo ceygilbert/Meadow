@@ -5,7 +5,6 @@ if (process.env.DB_PORT === "3006") {
 import express from "express";
 import path from "path";
 import fs from "fs";
-import { createServer as createViteServer } from "vite";
 import { createClient } from "@supabase/supabase-js";
 import { testDbConnection } from "./server/db";
 import { authRouter } from "./server/auth";
@@ -14,12 +13,12 @@ import { apiRouter } from "./server/api";
 
 async function startServer() {
   const app = express();
-  const PORT = 3000;
+  const PORT = Number(process.env.PORT) || 3000;
 
   // Test MySQL/MariaDB connection if configured
   await testDbConnection();
 
-  app.use(express.json());
+  app.use(express.json({ limit: "20mb" }));
 
   // Serve uploaded images statically
   const uploadsDir = path.join(process.cwd(), "public", "uploads");
@@ -152,17 +151,24 @@ async function startServer() {
 
   // Vite middleware for development
   if (process.env.NODE_ENV !== "production") {
+    const { createServer: createViteServer } = await import("vite");
     const vite = await createViteServer({
       server: { middlewareMode: true },
       appType: "spa",
     });
     app.use(vite.middlewares);
   } else {
-    const distPath = path.join(process.cwd(), 'dist');
+    const candidateDist = path.join(process.cwd(), "dist");
+    const distPath = fs.existsSync(path.join(candidateDist, "index.html"))
+      ? candidateDist
+      : process.cwd();
     app.use(express.static(distPath));
-    // For Express 4
-    app.get('*', (req, res) => {
-      res.sendFile(path.join(distPath, 'index.html'));
+    // Express 5 compatible SPA fallback (never intercept /api/* with index.html)
+    app.use((req, res) => {
+      if (req.path.startsWith("/api/")) {
+        return res.status(404).json({ error: `API route not found: ${req.method} ${req.path}` });
+      }
+      res.sendFile(path.join(distPath, "index.html"));
     });
   }
 

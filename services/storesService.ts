@@ -254,6 +254,13 @@ export async function uploadStoreMedia(file: File): Promise<{
     body: formData,
   });
 
+  const contentType = res.headers.get('content-type') || '';
+  if (!contentType.includes('application/json')) {
+    throw new Error(
+      'Backend Node.js API (/api/stores/upload) is not running on this host (server returned HTML instead of JSON). Please start dist/server.cjs in Hostinger Node.js Manager and exclude /api/ in .htaccess.'
+    );
+  }
+
   const data = await res.json().catch(() => ({}));
   if (!res.ok || !data?.publicUrl) {
     throw new Error(data?.error || `Upload failed with status ${res.status}`);
@@ -274,7 +281,8 @@ export async function fetchOurStoresSettings(): Promise<OurStoresSettings> {
     const res = await fetch(getApiUrl(`/api/stores/page-data?t=${Date.now()}`), {
       cache: 'no-store',
     });
-    if (res.ok) {
+    const contentType = res.headers.get('content-type') || '';
+    if (res.ok && contentType.includes('application/json')) {
       const json = await res.json();
       if (json && json.data && typeof json.data === 'object') {
         const merged = sanitizeStoresSettings(json.data);
@@ -309,6 +317,13 @@ export async function saveOurStoresSettings(
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(payload),
   });
+
+  const contentType = syncRes.headers.get('content-type') || '';
+  if (!contentType.includes('application/json')) {
+    throw new Error(
+      'Backend Node.js API (/api/stores/sync) is not running on this host (server returned HTML instead of JSON). Please start dist/server.cjs in Hostinger Node.js Manager.'
+    );
+  }
 
   const json = await syncRes.json().catch(() => ({}));
   if (!syncRes.ok) {

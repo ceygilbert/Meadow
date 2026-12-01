@@ -53,6 +53,7 @@ const StoresSettings: React.FC = () => {
   const [saving, setSaving] = useState(false);
   const [uploadingImage, setUploadingImage] = useState(false);
   const [uploadingVideo, setUploadingVideo] = useState(false);
+  const [uploadError, setUploadError] = useState<string | null>(null);
   const [toast, setToast] = useState<{ type: 'success' | 'error' | 'info'; message: string } | null>(null);
   
   const [activeTab, setActiveTab] = useState<'stores' | 'hero' | 'preview'>('stores');
@@ -196,6 +197,7 @@ const StoresSettings: React.FC = () => {
     });
     setTagInput('');
     setFeatureInput('');
+    setUploadError(null);
     setIsModalOpen(true);
   };
 
@@ -204,6 +206,7 @@ const StoresSettings: React.FC = () => {
     setStoreForm({ ...store });
     setTagInput('');
     setFeatureInput('');
+    setUploadError(null);
     setIsModalOpen(true);
   };
 
@@ -290,6 +293,7 @@ const StoresSettings: React.FC = () => {
     if (!file) return;
 
     const isVideo = targetField === 'hero_video';
+    setUploadError(null);
     if (isVideo) setUploadingVideo(true);
     else setUploadingImage(true);
 
@@ -314,7 +318,9 @@ const StoresSettings: React.FC = () => {
         );
       }
     } catch (err: any) {
-      showToast('error', 'Upload error: ' + (err.message || 'Upload failed'));
+      const errMsg = err.message || 'Upload failed';
+      setUploadError(errMsg);
+      showToast('error', 'Upload error: ' + errMsg);
     } finally {
       inputEl.value = '';
       if (isVideo) setUploadingVideo(false);
@@ -351,7 +357,7 @@ const StoresSettings: React.FC = () => {
       
       {/* Toast Notification */}
       {toast && (
-        <div className={`fixed bottom-8 right-8 z-50 px-5 py-3.5 rounded-xl shadow-xl flex items-center gap-3 text-sm font-semibold transition-all animate-in fade-in slide-in-from-bottom-4 ${
+        <div className={`fixed bottom-8 right-8 z-[100] max-w-md px-5 py-3.5 rounded-xl shadow-xl flex items-center gap-3 text-sm font-semibold transition-all animate-in fade-in slide-in-from-bottom-4 ${
           toast.type === 'success' 
             ? 'bg-slate-900 text-emerald-400 border border-emerald-500/30' 
             : toast.type === 'error'
@@ -902,6 +908,12 @@ const StoresSettings: React.FC = () => {
                     />
                   </label>
                 </div>
+                {uploadError && (
+                  <div className="mt-2 p-2.5 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-xs font-medium flex items-start gap-2">
+                    <AlertCircle size={15} className="shrink-0 mt-0.5 text-rose-600" />
+                    <span>{uploadError}</span>
+                  </div>
+                )}
                 {storeForm.image && (
                   <div className="mt-2 relative h-32 w-full rounded-lg overflow-hidden border border-slate-200 bg-slate-100">
                     <img
