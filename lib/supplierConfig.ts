@@ -1,5 +1,4 @@
 import { useState, useEffect, useCallback } from 'react';
-import { supabase } from './supabase';
 
 export interface SupplierPageConfig {
   // Top Banner
@@ -25,9 +24,6 @@ export interface SupplierPageConfig {
 export const SUPPLIER_STORAGE_KEY = 'meadow_supplier_page_config_v1';
 export const SUPPLIER_EVENT_NAME = 'meadow_supplier_page_updated';
 export const SUPPLIER_CHANNEL_NAME = 'meadow_supplier_sync';
-
-const DB_SETTINGS_ID = '00000000-0000-0000-0000-000000000003';
-const DB_PREFIX = 'SUPPLIER_SETTINGS:';
 
 export const DEFAULT_SUPPLIER_CONFIG: SupplierPageConfig = {
   bannerImageUrl: "https://images.unsplash.com/photo-1581091226825-a6a2a5aee158?auto=format&fit=crop&w=2000&q=80",
@@ -78,134 +74,91 @@ export function getSupplierConfig(): SupplierPageConfig {
 }
 
 /**
- * Fetch latest supplier configuration with database synchronization.
- * Checks Supabase DB and caches to localStorage.
+ * Fetch latest supplier configuration directly from MySQL via /api/settings/supplier_settings.
  */
 export async function fetchSupplierConfig(): Promise<SupplierPageConfig> {
-  // 1. Check direct table 'supplier_settings' if created
   try {
-    const { data, error } = await supabase
-      .from('supplier_settings')
-      .select('*')
-      .eq('id', 'supplier')
-      .maybeSingle();
-
-    if (!error && data) {
-      const merged: SupplierPageConfig = {
-        ...DEFAULT_SUPPLIER_CONFIG,
-        ...data,
-        selectedProductIds: Array.isArray(data.selectedProductIds) ? data.selectedProductIds : []
-      };
-      if (typeof window !== 'undefined') {
-        localStorage.setItem(SUPPLIER_STORAGE_KEY, JSON.stringify(merged));
+    const res = await fetch('/api/settings/supplier_settings', { cache: 'no-store' });
+    const contentType = res.headers.get('content-type') || '';
+    if (res.ok && contentType.includes('application/json')) {
+      const json = await res.json();
+      if (json && json.data && typeof json.data === 'object') {
+        const merged: SupplierPageConfig = {
+          ...DEFAULT_SUPPLIER_CONFIG,
+          ...json.data,
+          selectedProductIds: Array.isArray(json.data.selectedProductIds) ? json.data.selectedProductIds : [],
+        };
+        if (typeof window !== 'undefined') {
+          try {
+            localStorage.setItem(SUPPLIER_STORAGE_KEY, JSON.stringify(merged));
+          } catch {}
+        }
+        return merged;
       }
-      return merged;
     }
   } catch (err) {
-    // table may not exist
+    console.warn('[SupplierConfig] MySQL API fetch warning:', err);
   }
 
-  // 2. Query standard system units row (matching homepageService & ourStoryService)
-  try {
-    const { data, error } = await supabase
-      .from('units')
-      .select('*')
-      .eq('id', DB_SETTINGS_ID)
-      .maybeSingle();
-
-    if (!error && data && data.name && data.name.startsWith(DB_PREFIX)) {
-      const jsonStr = data.name.substring(DB_PREFIX.length);
-      const parsed = JSON.parse(jsonStr);
-      const merged: SupplierPageConfig = {
-        ...DEFAULT_SUPPLIER_CONFIG,
-        ...parsed,
-        selectedProductIds: Array.isArray(parsed.selectedProductIds) ? parsed.selectedProductIds : []
-      };
-      if (typeof window !== 'undefined') {
-        localStorage.setItem(SUPPLIER_STORAGE_KEY, JSON.stringify(merged));
-      }
-      return merged;
-    }
-  } catch (err) {
-    console.warn('Unable to query supplier settings from database:', err);
-  }
-
-  // 3. Fallback to localStorage
   return getSupplierConfig();
 }
 
 /**
- * Save supplier page configuration:
- * 1. Synchronously updates localStorage
- * 2. Broadcasts event across tabs and components
- * 3. Persists to database in background
+ * Save supplier page configuration directly to MySQL and synchronize across tabs.
  */
 export async function saveSupplierConfig(config: SupplierPageConfig): Promise<{ success: boolean; message?: string }> {
   const sanitizedConfig: SupplierPageConfig = {
     ...DEFAULT_SUPPLIER_CONFIG,
     ...config,
-    selectedProductIds: Array.isArray(config.selectedProductIds) ? config.selectedProductIds : []
+    selectedProductIds: Array.isArray(config.selectedProductIds) ? config.selectedProductIds : [],
   };
 
-  // 1. Synchronous localStorage update
+  // 1. Persist directly to MySQL `app_settings` via backend API
+  const res = await fetch('/api/settings/supplier_settings', {
+    method: 'POST',
+    cache: 'no-store',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ value: sanitizedConfig }),
+  });
+
+  const contentType = res.headers.get('content-type') || '';
+  if (!contentType.includes('application/json')) {
+    throw new Error(`Server returned non-JSON response (HTTP ${res.status}).`);
+  }
+  const result = await res.json();
+  if (!res.ok) {
+    throw new Error(result.error || 'Failed to save supplier settings to MySQL.');
+  }
+
+  // 2. Update local cache & broadcast to open tabs
   if (typeof window !== 'undefined') {
     try {
       localStorage.setItem(SUPPLIER_STORAGE_KEY, JSON.stringify(sanitizedConfig));
       window.dispatchEvent(new CustomEvent(SUPPLIER_EVENT_NAME, { detail: sanitizedConfig }));
-      
       if (broadcastChannel) {
         broadcastChannel.postMessage({ type: 'UPDATE', config: sanitizedConfig });
       }
     } catch (err) {
-      console.error('Failed to save supplier page config locally:', err);
+      console.error('Failed to sync supplier page config locally:', err);
     }
   }
 
-  // 2. Asynchronous DB persistence
-  let savedToDb = false;
-
-  // Try saving to 'supplier_settings' table
-  try {
-    const { error } = await supabase
-      .from('supplier_settings')
-      .upsert({
-        id: 'supplier',
-        ...sanitizedConfig,
-        updated_at: new Date().toISOString()
-      }, { onConflict: 'id' });
-
-    if (!error) savedToDb = true;
-  } catch (err) {
-    // Ignore if table not present
-  }
-
-  // Save to units table system settings record
-  try {
-    const dbPayload = {
-      id: DB_SETTINGS_ID,
-      name: DB_PREFIX + JSON.stringify(sanitizedConfig)
-    };
-    const { error } = await supabase
-      .from('units')
-      .upsert(dbPayload, { onConflict: 'id' });
-
-    if (!error) {
-      savedToDb = true;
-    }
-  } catch (err: any) {
-    console.warn('Error persisting supplier settings to database units record:', err);
-  }
-
-  return { 
-    success: true, 
-    message: savedToDb ? 'Saved to database & synchronized!' : 'Settings updated locally.' 
+  return {
+    success: true,
+    message: result.storage === 'mysql'
+      ? 'Saved to MySQL database & synchronized!'
+      : 'Settings saved & synchronized!',
   };
 }
 
 /**
- * Reset supplier page configuration to default values.
+ * Reset supplier page configuration to default values in MySQL and locally.
  */
 export async function resetSupplierConfig(): Promise<SupplierPageConfig> {
+  try {
+    await fetch('/api/settings/supplier_settings', { method: 'DELETE', cache: 'no-store' });
+  } catch {}
+
   if (typeof window !== 'undefined') {
     try {
       localStorage.removeItem(SUPPLIER_STORAGE_KEY);
@@ -217,11 +170,6 @@ export async function resetSupplierConfig(): Promise<SupplierPageConfig> {
       console.error('Failed to reset supplier page config:', err);
     }
   }
-
-  // Reset database record
-  try {
-    await supabase.from('units').delete().eq('id', DB_SETTINGS_ID);
-  } catch (e) {}
 
   return DEFAULT_SUPPLIER_CONFIG;
 }

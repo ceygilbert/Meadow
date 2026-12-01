@@ -23,8 +23,100 @@ const ALLOWED_TABLES = new Set([
   'stores',
 ]);
 
+// Prevent browser/CDN caching on dynamic database API responses
+function setNoCacheHeaders(res: Response) {
+  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
+  res.setHeader('Pragma', 'no-cache');
+  res.setHeader('Expires', '0');
+}
+
+// Cache real MySQL column metadata per whitelisted table so extra frontend fields never crash INSERT/UPDATE
+// Map<columnName, isNullable>
+const tableColumnsCache = new Map<string, Map<string, boolean>>();
+
+async function getTableColumns(table: string): Promise<Map<string, boolean>> {
+  const cached = tableColumnsCache.get(table);
+  if (cached) return cached;
+  const rows = await query<any>(`SHOW COLUMNS FROM \`${table}\``);
+  const cols = new Map<string, boolean>();
+  for (const r of rows) {
+    cols.set(String(r.Field), String(r.Null).toUpperCase() === 'YES');
+  }
+  tableColumnsCache.set(table, cols);
+  return cols;
+}
+
+const NULLABLE_FK_COLUMNS = new Set([
+  'category_id',
+  'subcategory_id',
+  'brand_id',
+  'unit_id',
+  'customer_id',
+  'product_id',
+  'order_id',
+  'performed_by',
+]);
+
+const BOOLEAN_COLUMNS = new Set([
+  'is_custom_build',
+  'is_customised',
+  'is_Featured',
+  'is_Promo',
+  'on_list',
+  'is_active',
+]);
+
+function sanitizeWriteRecord(record: Record<string, any>, allowedCols: Map<string, boolean>): Record<string, any> {
+  const cleaned: Record<string, any> = {};
+  for (const [k, rawVal] of Object.entries(record || {})) {
+    if (!/^[a-zA-Z0-9_]+$/.test(k)) continue;
+    if (!allowedCols.has(k)) continue;
+    if (rawVal === undefined) continue;
+
+    const isColNullable = allowedCols.get(k) === true;
+    if (NULLABLE_FK_COLUMNS.has(k) && (rawVal === '' || rawVal === null)) {
+      cleaned[k] = isColNullable ? null : '';
+    } else if (typeof rawVal === 'boolean') {
+      cleaned[k] = rawVal ? 1 : 0;
+    } else {
+      cleaned[k] = rawVal;
+    }
+  }
+  return cleaned;
+}
+
+function normalizeReadRow(row: Record<string, any>): Record<string, any> {
+  const normalized: Record<string, any> = { ...row };
+  if (normalized.specs && typeof normalized.specs === 'string') {
+    try {
+      normalized.specs = JSON.parse(normalized.specs);
+    } catch {}
+  }
+  for (const col of BOOLEAN_COLUMNS) {
+    if (col in normalized && normalized[col] !== null && normalized[col] !== undefined) {
+      normalized[col] = Boolean(normalized[col]);
+    }
+  }
+  return normalized;
+}
+
+let appSettingsTableEnsured = false;
+async function ensureAppSettingsTable(): Promise<void> {
+  if (!isMysqlConfigured() || appSettingsTableEnsured) return;
+  await execute(`
+    CREATE TABLE IF NOT EXISTS \`app_settings\` (
+      \`setting_key\` VARCHAR(100) NOT NULL,
+      \`setting_value\` LONGTEXT NOT NULL,
+      \`updated_at\` TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+      PRIMARY KEY (\`setting_key\`)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+  `);
+  appSettingsTableEnsured = true;
+}
+
 // GET /api/db-status
 apiRouter.get('/db-status', async (_req: Request, res: Response) => {
+  setNoCacheHeaders(res);
   const status = getDbStatus();
   let tableCounts: Record<string, number> = {};
 
@@ -47,6 +139,7 @@ apiRouter.get('/db-status', async (_req: Request, res: Response) => {
 
 // POST /api/db/query - Universal query handler compatible with Supabase Client operations
 apiRouter.post('/db/query', async (req: Request, res: Response) => {
+  setNoCacheHeaders(res);
   try {
     if (!isMysqlConfigured()) {
       return res.status(503).json({ error: 'MySQL is not configured on server', data: null });
@@ -145,19 +238,73 @@ apiRouter.post('/db/query', async (req: Request, res: Response) => {
       }
 
       const rows = await query<any>(sql, params);
+      const sanitizedRows = rows.map(normalizeReadRow);
 
-      // Parse JSON columns if any (specs, banners, categories in settings)
-      const sanitizedRows = rows.map((r) => {
-        if (r.specs && typeof r.specs === 'string') {
-          try {
-            r.specs = JSON.parse(r.specs);
-          } catch (e) {}
+      // Hydrate Supabase-style relationship selects for Orders & Profiles
+      const selectStr = String(select || '*');
+      if (table === 'orders' && selectStr.includes('order_items') && sanitizedRows.length > 0) {
+        const orderIds = sanitizedRows.map((r) => r.id).filter(Boolean);
+        if (orderIds.length > 0) {
+          const placeholders = orderIds.map(() => '?').join(',');
+          const orderItems = await query<any>(
+            `SELECT * FROM \`order_items\` WHERE \`order_id\` IN (${placeholders})`,
+            orderIds
+          );
+
+          const productMap = new Map<string, any>();
+          if (selectStr.includes('products') && orderItems.length > 0) {
+            const productIds = Array.from(new Set(orderItems.map((oi) => oi.product_id).filter(Boolean)));
+            if (productIds.length > 0) {
+              const prodPlaceholders = productIds.map(() => '?').join(',');
+              const prods = await query<any>(
+                `SELECT * FROM \`products\` WHERE \`id\` IN (${prodPlaceholders})`,
+                productIds
+              );
+              for (const p of prods) {
+                productMap.set(p.id, normalizeReadRow(p));
+              }
+            }
+          }
+
+          const itemsByOrder = new Map<string, any[]>();
+          for (const oi of orderItems) {
+            const enriched = selectStr.includes('products')
+              ? { ...oi, products: productMap.get(oi.product_id) || null }
+              : oi;
+            const list = itemsByOrder.get(oi.order_id) || [];
+            list.push(enriched);
+            itemsByOrder.set(oi.order_id, list);
+          }
+
+          for (const orderRow of sanitizedRows) {
+            orderRow.order_items = itemsByOrder.get(orderRow.id) || [];
+          }
         }
-        return r;
-      });
+      } else if (table === 'profiles' && selectStr.includes('orders') && sanitizedRows.length > 0) {
+        const profileIds = sanitizedRows.map((r) => r.id).filter(Boolean);
+        if (profileIds.length > 0) {
+          const placeholders = profileIds.map(() => '?').join(',');
+          const customerOrders = await query<any>(
+            `SELECT id, customer_id, total_amount, status, created_at FROM \`orders\` WHERE \`customer_id\` IN (${placeholders})`,
+            profileIds
+          );
+          const ordersByCustomer = new Map<string, any[]>();
+          for (const ord of customerOrders) {
+            if (!ord.customer_id) continue;
+            const list = ordersByCustomer.get(ord.customer_id) || [];
+            list.push(ord);
+            ordersByCustomer.set(ord.customer_id, list);
+          }
+          for (const prof of sanitizedRows) {
+            prof.orders = ordersByCustomer.get(prof.id) || [];
+          }
+        }
+      }
 
       return res.json({ data: sanitizedRows, error: null });
     }
+
+    const allowedCols = await getTableColumns(table);
 
     // --- 2. INSERT ---
     if (action === 'insert') {
@@ -168,12 +315,14 @@ apiRouter.post('/db/query', async (req: Request, res: Response) => {
 
       const insertedRecords: any[] = [];
       for (const rec of records) {
-        const item = { ...rec };
-        if (!item.id) {
-          item.id = uuidv4();
+        const rawItem = { ...(rec || {}) };
+        if (!rawItem.id && allowedCols.has('id')) {
+          rawItem.id = uuidv4();
         }
+        const item = sanitizeWriteRecord(rawItem, allowedCols);
+        const keys = Object.keys(item);
+        if (keys.length === 0) continue;
 
-        const keys = Object.keys(item).filter((k) => /^[a-zA-Z0-9_]+$/.test(k));
         const placeholders = keys.map(() => '?').join(', ');
         const values = keys.map((k) => {
           const val = item[k];
@@ -185,7 +334,7 @@ apiRouter.post('/db/query', async (req: Request, res: Response) => {
 
         const sql = `INSERT INTO \`${table}\` (${keys.map((k) => `\`${k}\``).join(', ')}) VALUES (${placeholders})`;
         await execute(sql, values);
-        insertedRecords.push(item);
+        insertedRecords.push(normalizeReadRow({ ...rawItem, ...item }));
       }
 
       return res.json({ data: Array.isArray(payload) ? insertedRecords : insertedRecords[0], error: null });
@@ -200,14 +349,16 @@ apiRouter.post('/db/query', async (req: Request, res: Response) => {
 
       const upsertedRecords: any[] = [];
       for (const rec of records) {
-        const item = { ...rec };
-        if (!item.id) {
-          item.id = uuidv4();
+        const rawItem = { ...(rec || {}) };
+        if (!rawItem.id && allowedCols.has('id')) {
+          rawItem.id = uuidv4();
         }
+        const item = sanitizeWriteRecord(rawItem, allowedCols);
+        const keys = Object.keys(item);
+        if (keys.length === 0) continue;
 
-        const keys = Object.keys(item).filter((k) => /^[a-zA-Z0-9_]+$/.test(k));
         const placeholders = keys.map(() => '?').join(', ');
-        const updateClauses = keys.filter(k => k !== 'id').map(k => `\`${k}\` = VALUES(\`${k}\`)`).join(', ');
+        const updateClauses = keys.filter((k) => k !== 'id').map((k) => `\`${k}\` = VALUES(\`${k}\`)`).join(', ');
         const values = keys.map((k) => {
           const val = item[k];
           if (typeof val === 'object' && val !== null) {
@@ -218,7 +369,7 @@ apiRouter.post('/db/query', async (req: Request, res: Response) => {
 
         const sql = `INSERT INTO \`${table}\` (${keys.map((k) => `\`${k}\``).join(', ')}) VALUES (${placeholders}) ${updateClauses.length > 0 ? `ON DUPLICATE KEY UPDATE ${updateClauses}` : ''}`;
         await execute(sql, values);
-        upsertedRecords.push(item);
+        upsertedRecords.push(normalizeReadRow({ ...rawItem, ...item }));
       }
 
       return res.json({ data: Array.isArray(payload) ? upsertedRecords : upsertedRecords[0], error: null });
@@ -226,14 +377,16 @@ apiRouter.post('/db/query', async (req: Request, res: Response) => {
 
     // --- 3. UPDATE ---
     if (action === 'update') {
-      const keys = Object.keys(payload).filter((k) => /^[a-zA-Z0-9_]+$/.test(k) && k !== 'id');
+      const sanitizedPayload = sanitizeWriteRecord(payload || {}, allowedCols);
+      delete sanitizedPayload.id;
+      const keys = Object.keys(sanitizedPayload);
       if (keys.length === 0) {
         return res.json({ data: payload, error: null });
       }
 
       const setClauses = keys.map((k) => `\`${k}\` = ?`).join(', ');
       const values = keys.map((k) => {
-        const val = payload[k];
+        const val = sanitizedPayload[k];
         if (typeof val === 'object' && val !== null) {
           return JSON.stringify(val);
         }
@@ -266,12 +419,11 @@ apiRouter.post('/db/query', async (req: Request, res: Response) => {
       }
 
       await execute(sql, params);
-      return res.json({ data: payload, error: null });
+      return res.json({ data: [normalizeReadRow({ ...payload, ...sanitizedPayload })], error: null });
     }
 
     // --- 4. DELETE ---
     if (action === 'delete') {
-      let sql = `DELETE FROM \`${table}\``;
       const params: any[] = [];
       const whereClauses: string[] = [];
 
@@ -290,14 +442,19 @@ apiRouter.post('/db/query', async (req: Request, res: Response) => {
         }
       }
 
-      if (whereClauses.length > 0) {
-        sql += ` WHERE ` + whereClauses.join(' AND ');
-      } else {
+      if (whereClauses.length === 0) {
         return res.status(400).json({ error: 'Delete requires at least one filter clause', data: null });
       }
 
-      await execute(sql, params);
-      return res.json({ data: true, error: null });
+      const whereSql = whereClauses.join(' AND ');
+      const pkCol = allowedCols.has('id') ? 'id' : '*';
+      const matchingRows = await query<any>(`SELECT ${pkCol === '*' ? '*' : `\`${pkCol}\``} FROM \`${table}\` WHERE ${whereSql}`, params);
+
+      if (matchingRows.length > 0) {
+        await execute(`DELETE FROM \`${table}\` WHERE ${whereSql}`, params);
+      }
+
+      return res.json({ data: matchingRows, error: null });
     }
 
     res.status(400).json({ error: `Unsupported action: ${action}`, data: null });
@@ -309,6 +466,7 @@ apiRouter.post('/db/query', async (req: Request, res: Response) => {
 
 // GET /api/products
 apiRouter.get('/products', async (req: Request, res: Response) => {
+  setNoCacheHeaders(res);
   try {
     if (!isMysqlConfigured()) {
       return res.status(503).json({ error: 'MySQL not configured' });
@@ -789,16 +947,24 @@ apiRouter.get('/stores/page-data', async (_req: Request, res: Response) => {
   }
 });
 
+// Legacy MySQL `units` rows used previously for page settings (auto-migrated to `app_settings`)
+const LEGACY_UNIT_SETTINGS_MAP: Record<string, { id: string; prefix: string }> = {
+  homepage_settings: { id: '00000000-0000-0000-0000-000000000001', prefix: 'HOMEPAGE_SETTINGS:' },
+  our_story: { id: '00000000-0000-0000-0000-000000000002', prefix: 'OUR_STORY_SETTINGS:' },
+  supplier_settings: { id: '00000000-0000-0000-0000-000000000003', prefix: 'SUPPLIER_SETTINGS:' },
+};
+
 // GET & POST & DELETE /api/settings/:key
 apiRouter.get('/settings/:key', async (req: Request, res: Response) => {
+  setNoCacheHeaders(res);
   try {
     const key = String(req.params.key);
+    if (!/^[a-zA-Z0-9_-]{1,100}$/.test(key)) {
+      return res.status(400).json({ error: 'Invalid setting key' });
+    }
 
     // Special MySQL-first handling for `our_stores` (merges `stores` table + `app_settings`, zero Supabase)
     if (key === 'our_stores') {
-      res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
-      res.setHeader('Pragma', 'no-cache');
-      res.setHeader('Expires', '0');
       if (isMysqlConfigured()) {
         try {
           const mysqlData = await readOurStoresFromMysql();
@@ -821,6 +987,7 @@ apiRouter.get('/settings/:key', async (req: Request, res: Response) => {
     // 1. Try MySQL app_settings first if configured
     if (isMysqlConfigured()) {
       try {
+        await ensureAppSettingsTable();
         const rows = await query<any>('SELECT setting_value FROM app_settings WHERE setting_key = ? LIMIT 1', [key]);
         if (rows.length > 0) {
           let parsed: any;
@@ -829,9 +996,26 @@ apiRouter.get('/settings/:key', async (req: Request, res: Response) => {
           } catch {
             parsed = rows[0].setting_value;
           }
-          // Also sync to local backup
           writeSettingsFile(key, parsed);
-          return res.json({ data: parsed });
+          return res.json({ data: parsed, source: 'mysql' });
+        }
+
+        // One-time migration from legacy `units` row in MySQL if present
+        const legacy = LEGACY_UNIT_SETTINGS_MAP[key];
+        if (legacy) {
+          const unitRows = await query<any>('SELECT name FROM units WHERE id = ? LIMIT 1', [legacy.id]);
+          if (unitRows.length > 0 && typeof unitRows[0].name === 'string' && unitRows[0].name.startsWith(legacy.prefix)) {
+            const jsonStr = unitRows[0].name.substring(legacy.prefix.length);
+            const parsed = JSON.parse(jsonStr);
+            await execute(
+              `INSERT INTO app_settings (setting_key, setting_value, updated_at)
+               VALUES (?, ?, NOW())
+               ON DUPLICATE KEY UPDATE setting_value = VALUES(setting_value), updated_at = NOW()`,
+              [key, JSON.stringify(parsed)]
+            );
+            writeSettingsFile(key, parsed);
+            return res.json({ data: parsed, source: 'mysql' });
+          }
         }
       } catch (dbErr: any) {
         console.warn(`[Settings] DB read warning for ${key}:`, dbErr.message);
@@ -841,7 +1025,7 @@ apiRouter.get('/settings/:key', async (req: Request, res: Response) => {
     // 2. Fallback to file storage
     const fileData = readSettingsFile();
     if (key in fileData) {
-      return res.json({ data: fileData[key] });
+      return res.json({ data: fileData[key], source: 'local' });
     }
 
     return res.json({ data: null });
@@ -851,12 +1035,17 @@ apiRouter.get('/settings/:key', async (req: Request, res: Response) => {
 });
 
 apiRouter.post('/settings/:key', async (req: Request, res: Response) => {
+  setNoCacheHeaders(res);
   try {
     const key = String(req.params.key);
+    if (!/^[a-zA-Z0-9_-]{1,100}$/.test(key)) {
+      return res.status(400).json({ error: 'Invalid setting key' });
+    }
     const { value } = req.body;
 
     // 1. Persist to MySQL app_settings if configured
     if (isMysqlConfigured()) {
+      await ensureAppSettingsTable();
       const valStr = typeof value === 'object' ? JSON.stringify(value) : String(value);
       await execute(
         `INSERT INTO app_settings (setting_key, setting_value, updated_at)
@@ -876,8 +1065,12 @@ apiRouter.post('/settings/:key', async (req: Request, res: Response) => {
 });
 
 apiRouter.delete('/settings/:key', async (req: Request, res: Response) => {
+  setNoCacheHeaders(res);
   try {
     const key = String(req.params.key);
+    if (!/^[a-zA-Z0-9_-]{1,100}$/.test(key)) {
+      return res.status(400).json({ error: 'Invalid setting key' });
+    }
     try {
       const fileData = readSettingsFile();
       delete fileData[key];
@@ -886,9 +1079,14 @@ apiRouter.delete('/settings/:key', async (req: Request, res: Response) => {
 
     if (isMysqlConfigured()) {
       try {
+        await ensureAppSettingsTable();
         await execute('DELETE FROM app_settings WHERE setting_key = ?', [key]);
         if (key === 'our_stores') {
           await execute('DELETE FROM stores');
+        }
+        const legacy = LEGACY_UNIT_SETTINGS_MAP[key];
+        if (legacy) {
+          await execute('DELETE FROM units WHERE id = ?', [legacy.id]);
         }
       } catch (e: any) {
         console.warn(`[Settings] DB delete warning for ${key}:`, e.message);
@@ -1103,41 +1301,53 @@ function getSupabaseServerClient() {
 async function readInboxMessages(): Promise<any[]> {
   let dbList: any[] = [];
 
-  // 1. Read from Supabase database
-  const sb = getSupabaseServerClient();
-  if (sb) {
+  // 1. Primary: Read from MySQL app_settings if configured (zero Supabase dependency)
+  if (isMysqlConfigured()) {
     try {
-      const { data, error } = await sb
-        .from('units')
-        .select('*')
-        .eq('id', INBOX_DB_ID)
-        .maybeSingle();
-
-      if (!error && data && typeof data.name === 'string' && data.name.startsWith(INBOX_DB_PREFIX)) {
-        const parsed = JSON.parse(data.name.substring(INBOX_DB_PREFIX.length));
-        if (Array.isArray(parsed)) {
-          dbList = parsed;
-        }
-      }
-    } catch (e) {
-      console.warn('[Inbox] Supabase read warning:', e);
-    }
-  }
-
-  // 2. Read from MySQL app_settings if configured
-  if (isMysqlConfigured() && dbList.length === 0) {
-    try {
+      await ensureAppSettingsTable();
       const rows = await query<any>("SELECT setting_value FROM app_settings WHERE setting_key = 'inbox_messages' LIMIT 1");
       if (rows.length > 0 && rows[0].setting_value) {
         const parsed = JSON.parse(rows[0].setting_value);
         if (Array.isArray(parsed)) {
           dbList = parsed;
         }
+      } else {
+        // Legacy fallback: check MySQL `units` row if `app_settings` doesn't have it yet
+        const legacyRows = await query<any>('SELECT name FROM units WHERE id = ? LIMIT 1', [INBOX_DB_ID]);
+        if (legacyRows.length > 0 && typeof legacyRows[0].name === 'string' && legacyRows[0].name.startsWith(INBOX_DB_PREFIX)) {
+          const parsed = JSON.parse(legacyRows[0].name.substring(INBOX_DB_PREFIX.length));
+          if (Array.isArray(parsed)) {
+            dbList = parsed;
+          }
+        }
       }
-    } catch (e) {}
+    } catch (e: any) {
+      console.warn('[Inbox] MySQL read warning:', e?.message || e);
+    }
+  } else {
+    // Only fall back to Supabase if MySQL is NOT configured
+    const sb = getSupabaseServerClient();
+    if (sb) {
+      try {
+        const { data, error } = await sb
+          .from('units')
+          .select('*')
+          .eq('id', INBOX_DB_ID)
+          .maybeSingle();
+
+        if (!error && data && typeof data.name === 'string' && data.name.startsWith(INBOX_DB_PREFIX)) {
+          const parsed = JSON.parse(data.name.substring(INBOX_DB_PREFIX.length));
+          if (Array.isArray(parsed)) {
+            dbList = parsed;
+          }
+        }
+      } catch (e) {
+        console.warn('[Inbox] Supabase read warning:', e);
+      }
+    }
   }
 
-  // 3. Merge with local settings file if any
+  // 2. Merge with local settings file if any
   const fileData = readSettingsFile();
   const localInbox = Array.isArray(fileData['inbox_messages']) ? fileData['inbox_messages'] : [];
   const legacyCareer = Array.isArray(fileData['career_applications']) ? fileData['career_applications'] : [];
@@ -1181,42 +1391,39 @@ async function readInboxMessages(): Promise<any[]> {
 }
 
 async function saveInboxMessages(messages: any[]): Promise<void> {
-  // 1. Write to local file backup
-  writeSettingsFile('inbox_messages', messages);
-
-  // 2. Persist to Supabase database
-  const sb = getSupabaseServerClient();
-  if (sb) {
-    try {
-      await sb.from('units').upsert(
-        {
-          id: INBOX_DB_ID,
-          name: INBOX_DB_PREFIX + JSON.stringify(messages),
-        },
-        { onConflict: 'id' }
-      );
-    } catch (e) {
-      console.warn('[Inbox] Supabase write warning:', e);
-    }
-  }
-
-  // 3. Persist to MySQL app_settings if configured
+  // 1. Primary: Persist to MySQL app_settings if configured (zero Supabase writes)
   if (isMysqlConfigured()) {
-    try {
-      await execute(
-        `INSERT INTO app_settings (setting_key, setting_value, updated_at)
-         VALUES ('inbox_messages', ?, NOW())
-         ON DUPLICATE KEY UPDATE setting_value = VALUES(setting_value), updated_at = NOW()`,
-        [JSON.stringify(messages)]
-      );
-    } catch (e) {
-      console.warn('[Inbox] MySQL write warning:', e);
+    await ensureAppSettingsTable();
+    await execute(
+      `INSERT INTO app_settings (setting_key, setting_value, updated_at)
+       VALUES ('inbox_messages', ?, NOW())
+       ON DUPLICATE KEY UPDATE setting_value = VALUES(setting_value), updated_at = NOW()`,
+      [JSON.stringify(messages)]
+    );
+  } else {
+    const sb = getSupabaseServerClient();
+    if (sb) {
+      try {
+        await sb.from('units').upsert(
+          {
+            id: INBOX_DB_ID,
+            name: INBOX_DB_PREFIX + JSON.stringify(messages),
+          },
+          { onConflict: 'id' }
+        );
+      } catch (e) {
+        console.warn('[Inbox] Supabase write warning:', e);
+      }
     }
   }
+
+  // 2. Write local file backup
+  writeSettingsFile('inbox_messages', messages);
 }
 
 // GET /api/inbox - Retrieve all inbox messages (Career Resumes + Newsletter Subscriptions)
 apiRouter.get('/inbox', async (_req: Request, res: Response) => {
+  setNoCacheHeaders(res);
   try {
     const messages = await readInboxMessages();
     res.json({ data: messages });
@@ -1386,6 +1593,7 @@ apiRouter.delete('/inbox/:id', async (req: Request, res: Response) => {
 
 // GET /api/career/applications - Retrieve submitted career applications
 apiRouter.get('/career/applications', async (_req: Request, res: Response) => {
+  setNoCacheHeaders(res);
   try {
     const all = await readInboxMessages();
     res.json({ data: all.filter((m) => m.type === 'career') });

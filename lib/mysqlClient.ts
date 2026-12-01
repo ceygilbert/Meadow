@@ -16,7 +16,8 @@ export interface QueryOrder {
 
 export class MysqlQueryBuilder<T = any> implements PromiseLike<{ data: T | null; error: any; count?: number | null }> {
   private tableName: string;
-  private action: 'select' | 'insert' | 'update' | 'delete' = 'select';
+  private action: 'select' | 'insert' | 'upsert' | 'update' | 'delete' = 'select';
+  private hasMutation = false;
   private selectedColumns: string = '*';
   private filters: QueryFilter[] = [];
   private orderConfig?: QueryOrder;
@@ -25,13 +26,16 @@ export class MysqlQueryBuilder<T = any> implements PromiseLike<{ data: T | null;
   private payload?: any;
   private isSingle = false;
   private isMaybeSingle = false;
+  private signal?: AbortSignal;
 
   constructor(table: string) {
     this.tableName = table;
   }
 
   select(columns: string = '*', _options?: { count?: 'exact' | 'planned' | 'estimated'; head?: boolean }) {
-    this.action = 'select';
+    if (!this.hasMutation) {
+      this.action = 'select';
+    }
     this.selectedColumns = columns;
     return this;
   }
@@ -104,30 +108,49 @@ export class MysqlQueryBuilder<T = any> implements PromiseLike<{ data: T | null;
 
   single() {
     this.isSingle = true;
-    this.limitCount = 1;
+    if (!this.hasMutation) {
+      this.limitCount = 1;
+    }
     return this;
   }
 
   maybeSingle() {
     this.isMaybeSingle = true;
-    this.limitCount = 1;
+    if (!this.hasMutation) {
+      this.limitCount = 1;
+    }
+    return this;
+  }
+
+  abortSignal(signal?: AbortSignal) {
+    this.signal = signal;
     return this;
   }
 
   insert(data: any) {
     this.action = 'insert';
+    this.hasMutation = true;
+    this.payload = data;
+    return this;
+  }
+
+  upsert(data: any, _options?: { onConflict?: string }) {
+    this.action = 'upsert';
+    this.hasMutation = true;
     this.payload = data;
     return this;
   }
 
   update(data: any) {
     this.action = 'update';
+    this.hasMutation = true;
     this.payload = data;
     return this;
   }
 
   delete() {
     this.action = 'delete';
+    this.hasMutation = true;
     return this;
   }
 
@@ -135,6 +158,8 @@ export class MysqlQueryBuilder<T = any> implements PromiseLike<{ data: T | null;
     try {
       const response = await fetch('/api/db/query', {
         method: 'POST',
+        cache: 'no-store',
+        signal: this.signal,
         headers: {
           'Content-Type': 'application/json',
         },
@@ -150,6 +175,13 @@ export class MysqlQueryBuilder<T = any> implements PromiseLike<{ data: T | null;
         }),
       });
 
+      const contentType = response.headers.get('content-type') || '';
+      if (!contentType.includes('application/json')) {
+        throw new Error(
+          `Database API returned non-JSON response (HTTP ${response.status}). Please verify the Node.js backend server is running.`
+        );
+      }
+
       if (!response.ok) {
         const errorJson = await response.json().catch(() => ({}));
         throw new Error(errorJson.error || `Database error: HTTP ${response.status}`);
@@ -158,18 +190,24 @@ export class MysqlQueryBuilder<T = any> implements PromiseLike<{ data: T | null;
       const result = await response.json();
       let data = result.data;
 
-      if (this.action === 'select') {
-        if (this.isSingle) {
-          if (!data || data.length === 0) {
-            return { data: null, error: { message: 'Row not found', code: 'PGRST116' } };
+      if (this.isSingle) {
+        if (Array.isArray(data)) {
+          if (data.length === 0) {
+            return { data: null, error: { message: 'Row not found', code: 'PGRST116' }, count: 0 };
           }
           data = data[0];
-        } else if (this.isMaybeSingle) {
-          data = data && data.length > 0 ? data[0] : null;
+        } else if (!data) {
+          return { data: null, error: { message: 'Row not found', code: 'PGRST116' }, count: 0 };
+        }
+      } else if (this.isMaybeSingle) {
+        if (Array.isArray(data)) {
+          data = data.length > 0 ? data[0] : null;
+        } else {
+          data = data ?? null;
         }
       }
 
-      return { data, error: null, count: Array.isArray(data) ? data.length : 1 };
+      return { data, error: null, count: Array.isArray(data) ? data.length : data ? 1 : 0 };
     } catch (err: any) {
       return { data: null, error: { message: err.message || 'Unknown database error' }, count: 0 };
     }
@@ -184,49 +222,87 @@ export class MysqlQueryBuilder<T = any> implements PromiseLike<{ data: T | null;
 }
 
 /**
- * Storage adapter uploading files to Hostinger /public/uploads via /api/upload
+ * Storage adapter uploading files directly into MySQL (`media_files` LONGBLOB) via /api/upload
  */
 const uploadedPathToPublicUrl = new Map<string, string>();
 
 export const mysqlStorage = {
-  from: (_bucket: string) => ({
-    upload: async (filePath: string, file: File | Blob) => {
+  from: (bucket: string) => ({
+    upload: async (filePath: string, file: File | Blob, _options?: any) => {
       try {
         const formData = new FormData();
         formData.append('file', file, (file as File).name || filePath);
 
-        const res = await fetch(`/api/upload?targetPath=${encodeURIComponent(filePath)}`, {
+        const qs = new URLSearchParams({
+          bucket: bucket || 'general',
+          targetPath: filePath || '',
+        });
+
+        const res = await fetch(`/api/upload?${qs.toString()}`, {
           method: 'POST',
+          cache: 'no-store',
           body: formData,
         });
 
-        if (!res.ok) {
-          const err = await res.json().catch(() => ({}));
-          throw new Error(err.error || 'Upload failed');
+        const contentType = res.headers.get('content-type') || '';
+        if (!contentType.includes('application/json')) {
+          throw new Error(
+            `Upload API returned non-JSON response (HTTP ${res.status}). Please redeploy the Node.js backend.`
+          );
         }
 
         const data = await res.json();
-        if (data?.publicUrl) {
-          if (filePath) {
-            uploadedPathToPublicUrl.set(filePath, data.publicUrl);
-            const clean = filePath.replace(/^product-images\//, '').replace(/^generals\//, '');
-            uploadedPathToPublicUrl.set(clean, data.publicUrl);
-          }
-          if (data.filename) {
-            uploadedPathToPublicUrl.set(data.filename, data.publicUrl);
-          }
+        if (!res.ok) {
+          throw new Error(data.error || 'Upload failed');
         }
-        return { data: { path: data.filename, publicUrl: data.publicUrl }, error: null };
+
+        const resolvedUrl: string = data?.publicUrl || '';
+        if (!resolvedUrl) {
+          throw new Error('Upload succeeded but server did not return a publicUrl.');
+        }
+
+        if (filePath) {
+          uploadedPathToPublicUrl.set(filePath, resolvedUrl);
+          const clean = filePath.replace(/^product-images\//, '').replace(/^generals\//, '');
+          uploadedPathToPublicUrl.set(clean, resolvedUrl);
+        }
+        if (data.id) {
+          uploadedPathToPublicUrl.set(data.id, resolvedUrl);
+        }
+        if (data.filename) {
+          uploadedPathToPublicUrl.set(data.filename, resolvedUrl);
+        }
+        uploadedPathToPublicUrl.set(resolvedUrl, resolvedUrl);
+
+        return {
+          data: {
+            id: data.id,
+            path: resolvedUrl,
+            filename: data.filename,
+            publicUrl: resolvedUrl,
+            storage: data.storage,
+          },
+          error: null,
+        };
       } catch (err: any) {
         return { data: null, error: { message: err.message } };
       }
     },
 
     getPublicUrl: (filePath: string) => {
+      if (!filePath) {
+        return { data: { publicUrl: '' } };
+      }
       if (uploadedPathToPublicUrl.has(filePath)) {
         return { data: { publicUrl: uploadedPathToPublicUrl.get(filePath)! } };
       }
-      if (filePath.startsWith('http://') || filePath.startsWith('https://') || filePath.startsWith('/uploads/')) {
+      if (
+        filePath.startsWith('/api/media/') ||
+        filePath.startsWith('/api/stores/image/') ||
+        filePath.startsWith('/uploads/') ||
+        filePath.startsWith('http://') ||
+        filePath.startsWith('https://')
+      ) {
         return { data: { publicUrl: filePath } };
       }
       const clean = filePath.replace(/^product-images\//, '').replace(/^generals\//, '');

@@ -5,10 +5,12 @@ if (process.env.DB_PORT === "3006") {
 import express from "express";
 import path from "path";
 import fs from "fs";
+import bcrypt from "bcryptjs";
+import { v4 as uuidv4 } from "uuid";
 import { createClient } from "@supabase/supabase-js";
-import { testDbConnection } from "./server/db";
+import { testDbConnection, isMysqlConfigured, query, execute } from "./server/db";
 import { authRouter } from "./server/auth";
-import { uploadRouter } from "./server/upload";
+import { uploadRouter, mediaRouter } from "./server/upload";
 import { apiRouter } from "./server/api";
 
 async function startServer() {
@@ -30,6 +32,7 @@ async function startServer() {
   // Mount API Routers
   app.use("/api/auth", authRouter);
   app.use("/api/upload", uploadRouter);
+  app.use("/api/media", mediaRouter);
   app.use("/api", apiRouter);
 
   // API Route for logging login events
@@ -49,53 +52,57 @@ async function startServer() {
   });
 
 
-  // API Route for admin to create user in Auth
+  // API Route for admin to create user (MySQL primary, Supabase fallback only if MySQL not configured)
   app.post("/api/admin/create-user", async (req, res) => {
     try {
       const { email, password, full_name, phone, role, address } = req.body;
-      
+      if (!email || !password) {
+        return res.status(400).json({ success: false, error: "Email and password are required." });
+      }
+
+      const cleanEmail = String(email).toLowerCase().trim();
+      const assignedRole = role === "admin" || role === "superadmin" ? role : "customer";
+
+      if (isMysqlConfigured()) {
+        const existing = await query<any>("SELECT id FROM profiles WHERE email = ? LIMIT 1", [cleanEmail]);
+        if (existing.length > 0) {
+          return res.status(400).json({ success: false, error: "An account with this email already exists." });
+        }
+        const newId = uuidv4();
+        const hashedPassword = await bcrypt.hash(String(password), 10);
+        await execute(
+          `INSERT INTO profiles (id, email, password_hash, full_name, phone, address, role, created_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, NOW())`,
+          [newId, cleanEmail, hashedPassword, full_name || "", phone || "", address || "", assignedRole]
+        );
+        return res.json({
+          success: true,
+          user: { id: newId, email: cleanEmail, full_name: full_name || "", phone: phone || "", address: address || "", role: assignedRole },
+        });
+      }
+
       const supabaseUrl = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL;
       const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
-      
-      if (!supabaseServiceKey) {
-        return res.status(500).json({ success: false, error: "SUPABASE_SERVICE_ROLE_KEY is not configured on the server. Please add it to your .env file." });
-      }
-      
-      if (!supabaseUrl) {
-         return res.status(500).json({ success: false, error: "Supabase URL is not configured." });
+      if (!supabaseServiceKey || !supabaseUrl) {
+        return res.status(503).json({ success: false, error: "MySQL database is not configured on the server." });
       }
 
       const supabaseAdmin = createClient(supabaseUrl, supabaseServiceKey, {
         auth: { autoRefreshToken: false, persistSession: false }
       });
-      
-      // Create user in Auth
       const { data: authData, error: authError } = await supabaseAdmin.auth.admin.createUser({
-        email,
+        email: cleanEmail,
         password,
         email_confirm: true,
-        user_metadata: {
-          full_name,
-          phone,
-        }
+        user_metadata: { full_name, phone }
       });
-      
       if (authError) throw authError;
-      
-      // Create or update profile in public.profiles
+
       const { error: profileError } = await supabaseAdmin
         .from('profiles')
-        .upsert([{
-          id: authData.user.id,
-          email,
-          full_name,
-          phone,
-          address,
-          role: role || 'customer'
-        }], { onConflict: 'id' });
-        
+        .upsert([{ id: authData.user.id, email: cleanEmail, full_name, phone, address, role: assignedRole }], { onConflict: 'id' });
       if (profileError) throw profileError;
-      
+
       res.json({ success: true, user: authData.user });
     } catch (error: any) {
       console.error(error);
@@ -103,45 +110,54 @@ async function startServer() {
     }
   });
 
-  // API Route for admin to update user
+  // API Route for admin to update user (MySQL primary, Supabase fallback only if MySQL not configured)
   app.post("/api/admin/update-user", async (req, res) => {
     try {
-      const { id, email, password, full_name, phone, role, address } = req.body;
-      
+      const { id, password, full_name, phone, role, address } = req.body;
+      if (!id) {
+        return res.status(400).json({ success: false, error: "User ID is required." });
+      }
+
+      if (isMysqlConfigured()) {
+        const updates: string[] = [];
+        const params: any[] = [];
+        if (full_name !== undefined) { updates.push("full_name = ?"); params.push(full_name); }
+        if (phone !== undefined) { updates.push("phone = ?"); params.push(phone); }
+        if (role !== undefined && ["admin", "superadmin", "customer"].includes(role)) {
+          updates.push("role = ?");
+          params.push(role);
+        }
+        if (address !== undefined) { updates.push("address = ?"); params.push(address); }
+        if (password && String(password).trim() !== "") {
+          const hashed = await bcrypt.hash(String(password), 10);
+          updates.push("password_hash = ?");
+          params.push(hashed);
+        }
+        if (updates.length > 0) {
+          params.push(id);
+          await execute(`UPDATE profiles SET ${updates.join(", ")}, updated_at = NOW() WHERE id = ?`, params);
+        }
+        return res.json({ success: true });
+      }
+
       const supabaseUrl = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL;
       const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
-      
-      if (!supabaseServiceKey) {
-        return res.status(500).json({ success: false, error: "SUPABASE_SERVICE_ROLE_KEY is not configured on the server. Please add it to your .env file." });
-      }
-      
-      if (!supabaseUrl) {
-         return res.status(500).json({ success: false, error: "Supabase URL is not configured." });
+      if (!supabaseServiceKey || !supabaseUrl) {
+        return res.status(503).json({ success: false, error: "MySQL database is not configured on the server." });
       }
 
       const supabaseAdmin = createClient(supabaseUrl, supabaseServiceKey, {
         auth: { autoRefreshToken: false, persistSession: false }
       });
-      
-      // Update Auth if password provided
       if (password && password.trim() !== '') {
-        const { error: authError } = await supabaseAdmin.auth.admin.updateUserById(id, {
-          password,
-        });
+        const { error: authError } = await supabaseAdmin.auth.admin.updateUserById(id, { password });
         if (authError) throw authError;
       }
-      
-      // Update profile
       const updateData: any = { full_name, phone, role };
       if (address !== undefined) updateData.address = address;
-      
-      const { error: profileError } = await supabaseAdmin
-        .from('profiles')
-        .update(updateData)
-        .eq('id', id);
-        
+      const { error: profileError } = await supabaseAdmin.from('profiles').update(updateData).eq('id', id);
       if (profileError) throw profileError;
-      
+
       res.json({ success: true });
     } catch (error: any) {
       console.error(error);

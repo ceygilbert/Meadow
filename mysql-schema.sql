@@ -212,6 +212,21 @@ CREATE TABLE IF NOT EXISTS `store_images` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ---------------------------------------------------------------------
+-- 10c. Table: `media_files` (All Uploaded Product/Brand/Category/Banner Media in MySQL)
+-- ---------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS `media_files` (
+  `id` VARCHAR(64) NOT NULL,
+  `bucket` VARCHAR(64) NOT NULL DEFAULT 'general',
+  `filename` VARCHAR(255) NOT NULL,
+  `mimetype` VARCHAR(100) NOT NULL DEFAULT 'application/octet-stream',
+  `file_size` INT NOT NULL DEFAULT 0,
+  `data` LONGBLOB NOT NULL,
+  `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  INDEX `idx_media_files_bucket` (`bucket`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ---------------------------------------------------------------------
 -- 11. Table: `app_settings` (Structured Key-Value Storage for Banners/Pages)
 -- ---------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS `app_settings` (

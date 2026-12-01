@@ -6,7 +6,7 @@
     "newsletterTitle": "Newsletter",
     "newsletterText": "Subscribe our newsletter on for received the latest promotion and campaign on IT Products",
     "copyrightText": "© {year} MEADOW COMPUTER - ALL RIGHT RESERVED",
-    "ssmNumber": "201001037969 [921893-M]",
+    "ssmNumber": "201601036542 (1207483-H)",
     "socialLinks": {
       "facebook": "https://www.facebook.com/share/1K7NghHPxP/?mibextid=wwXIfr",
       "instagram": "https://www.instagram.com/meadow.it?igsh=MTBxejNkcmc5ZHJ6cw%3D%3D&utm_source=qr",
@@ -304,5 +304,218 @@
       }
     ],
     "updated_at": "2026-12-01T06:16:02.118Z"
+  },
+  "homepage_settings": {
+    "id": "home",
+    "hero_bg_text": "Precision Engineering",
+    "hero_title": "Database Powered Title",
+    "hero_subtitle": "Explore high performance laptops, workstations, and custom PC components.",
+    "banners": [
+      {
+        "id": "banner-1789732553633",
+        "link": "/products",
+        "title": "",
+        "subtitle": "",
+        "image_url": "https://ecscjefihrntuhumtqwe.supabase.co/storage/v1/object/public/products/home_1789732595487_6a94rh9k2su.jpg",
+        "is_active": true,
+        "button_text": ""
+      },
+      {
+        "id": "banner-1",
+        "link": "https://google.com",
+        "title": "",
+        "subtitle": "",
+        "image_url": "https://hxfftpvzumcvtnzbpegb.supabase.co/storage/v1/object/public/generals/banner_1.png",
+        "is_active": true,
+        "button_text": ""
+      },
+      {
+        "id": "banner-2",
+        "link": "/products?category=laptop",
+        "title": "",
+        "subtitle": "",
+        "image_url": "https://hxfftpvzumcvtnzbpegb.supabase.co/storage/v1/object/public/generals/banner_2.jpg",
+        "is_active": true,
+        "button_text": ""
+      }
+    ],
+    "categories": [
+      {
+        "id": "cat-1",
+        "name": "PC Component",
+        "slug": "pc-component",
+        "order": 1,
+        "image_url": "https://ecscjefihrntuhumtqwe.supabase.co/storage/v1/object/public/products/home_1790016745465_ub6f7qg110t.png",
+        "is_active": true
+      },
+      {
+        "id": "cat-2",
+        "name": "Laptop",
+        "slug": "laptop",
+        "order": 2,
+        "image_url": "https://ecscjefihrntuhumtqwe.supabase.co/storage/v1/object/public/products/home_1790010758417_8pkriacpqx3.png",
+        "is_active": true
+      },
+      {
+        "id": "cat-3",
+        "name": "Peripheral",
+        "slug": "peripheral",
+        "order": 3,
+        "image_url": "https://ecscjefihrntuhumtqwe.supabase.co/storage/v1/object/public/products/home_1790011565499_8ls1fpynipv.jpg",
+        "is_active": true
+      },
+      {
+        "id": "cat-4",
+        "name": "Monitor",
+        "slug": "monitor",
+        "order": 4,
+        "image_url": "https://ecscjefihrntuhumtqwe.supabase.co/storage/v1/object/public/products/home_1790016283406_8zd69xh1xhm.png",
+        "is_active": true
+      },
+      {
+        "id": "cat-5",
+        "name": "Desktop",
+        "slug": "desktop",
+        "order": 5,
+        "image_url": "https://ecscjefihrntuhumtqwe.supabase.co/storage/v1/object/public/products/home_1790008973501_3sxxqaedn46.png",
+        "is_active": true
+      },
+      {
+        "id": "cat-6",
+        "name": "Home & Office",
+        "slug": "home-office",
+        "order": 6,
+        "image_url": "https://ecscjefihrntuhumtqwe.supabase.co/storage/v1/object/public/products/home_1790009078916_qboqj3yxwj8.jpg",
+        "is_active": true
+      },
+      {
+        "id": "cat-8",
+        "name": "Smart Home",
+        "slug": "smart-home",
+        "order": 8,
+        "image_url": "https://ecscjefihrntuhumtqwe.supabase.co/storage/v1/object/public/products/home_1790009481530_bzzbcpgkpk9.jpg",
+        "is_active": true
+      }
+    ],
+    "custom_pc_title": "Build Your Own PC.",
+    "custom_pc_subtitle": "Pick your parts step by step to build your dream PC that suits your budget and needs. Full warranty and after-sales support.",
+    "custom_pc_btn_text": "Coming SOON",
+    "custom_pc_btn_link": "/customised",
+    "custom_pc_bg_image": "https://ecscjefihrntuhumtqwe.supabase.co/storage/v1/object/public/products/home_1790127320808_gr2p9vevhjd.png",
+    "store_section_title": "Visit Our Store.",
+    "store_card_title": "View All Meadow\nComputer Mega Store\nLocation.",
+    "store_btn_text": "Our Stores",
+    "store_btn_link": "/our-stores",
+    "store_video_label": "TAMAN PELANGI ASUS STORE",
+    "store_media_url": "https://illuminatelabs.space/assets/locator_vd.mp4",
+    "store_media_type": "video",
+    "updated_at": "2026-09-26T10:52:24.500Z"
+  },
+  "our_story": {
+    "id": "our_story",
+    "hero_eyebrow": "ABOUT MEADOW",
+    "hero_title": "Trusted in IT Retail & Distribution Since 1995.",
+    "hero_paragraph_1": "Meadow Computer is a computer retailer and distributor offering a wide range of PCs, laptops, components, printers and everyday IT products through our retail stores. Our journey began in distribution in 1995, before gradually expanding into retail with Meadow Computer stores, together with official ASUS and HP concept stores.",
+    "hero_paragraph_2": "Over the years, we have grown alongside the technology industry while building long-standing relationships with leading brands and the customers we serve.",
+    "hero_paragraph_3": "For us, the experience does not end when a product is sold. We want customers to feel confident about what they buy, with practical advice before their purchase and dependable after-sales support whenever they need it.\n\n\n",
+    "hero_image_url": "https://images.unsplash.com/photo-1517430816045-df4b7de11d1d?auto=format&fit=crop&q=80",
+    "foundations_eyebrow": "Foundations",
+    "foundations_title": "We help every customer choose the right products with genuine advice and the right value for their needs.",
+    "foundations_feature1_title": "Official Brand Partnership",
+    "foundations_feature1_desc": "As one of the largest distributors in Johor, we work with leading brands across laptops, printers, monitors, PC components and everyday IT products, giving customers more choice from brands they trust in one place.",
+    "foundations_feature2_title": "Workshop Backed Support",
+    "foundations_feature2_desc": "Our in-store workshop supports customers with problem diagnosis, formatting, dust cleaning, warranty coordination and technical follow-up after purchase.",
+    "foundations_image_url": "https://images.unsplash.com/photo-1550751827-4bd374c3f58b?auto=format&fit=crop&q=80",
+    "locations_eyebrow": "Distribution",
+    "locations_title": "Our Locations",
+    "locations_desc": "Across Meadow signature stores and official HP and ASUS concept stores, customers can browse, compare, and get practical advice in person. From laptops and printers to PC components and custom builds, our team is here to help you choose with greater clarity and confidence.",
+    "locations_btn_text": "Explore our locations",
+    "locations_btn_link": "/our-stores",
+    "locations_image_url": "https://images.unsplash.com/photo-1497366216548-37526070297c?auto=format&fit=crop&q=80",
+    "awards_section_title": "We're Multi-Award Company.",
+    "awards_section_desc": "We have been honored with awards from multiple international brands and local authorities, recognized for our nationwide distribution capabilities and our best-in-class products and services.",
+    "awards_tag_label": "Award List",
+    "award_cards": [
+      {
+        "id": "asus",
+        "type": "Computer Hardware Company",
+        "awards": [
+          "Millions Dollar Award",
+          "Top Contribution Award",
+          "Top Performance Partner Award"
+        ],
+        "company": "ASUSTeK Computer Inc",
+        "duration": "Consecutively 2015-2023 Award Winner",
+        "logo_url": ""
+      },
+      {
+        "id": "msi",
+        "type": "Computer Hardware Company",
+        "awards": [
+          "Outstanding Award",
+          "Top Performance Award",
+          "Best Performance Award",
+          "Online Best Performance Award"
+        ],
+        "company": "Micro-Star International Co. Ltd",
+        "duration": "Consecutively 2013-2024 Award Winner",
+        "logo_url": ""
+      },
+      {
+        "id": "gigabyte",
+        "type": "Computer Hardware & Components",
+        "awards": [
+          "Excellence in Retail Sales",
+          "Outstanding System Integrator Partner",
+          "Top Growth Partner Award"
+        ],
+        "company": "Gigabyte Technology Co., Ltd.",
+        "duration": "Consecutively 2016-2024 Award Winner",
+        "logo_url": ""
+      },
+      {
+        "id": "hp",
+        "type": "Computing & Printing Technology",
+        "awards": [
+          "Best Retail Growth Award",
+          "Outstanding Concept Store Partner",
+          "Top Consumer PC Partner"
+        ],
+        "company": "HP Inc. Malaysia",
+        "duration": "Consecutively 2016-2024 Award Winner",
+        "logo_url": ""
+      }
+    ],
+    "commitment_eyebrow": "Our Commitment",
+    "commitment_quote": "\"We serve those who define the future. To provide anything less than perfection would be to fail the vision of our clients.\"",
+    "val1_title": "Integrity",
+    "val1_desc": "Honest consultation, transparent pricing, and genuine components from verified global supply chains.",
+    "val2_title": "Mastery",
+    "val2_desc": "Continuous research into emerging hardware architectures and thermal optimization techniques.",
+    "val3_title": "Support",
+    "val3_desc": "A lifecycle-long commitment to the machines we build, ensuring they evolve with your ambitions.",
+    "updated_at": "2026-09-23T14:34:14.644Z"
+  },
+  "supplier_settings": {
+    "bannerImageUrl": "https://ecscjefihrntuhumtqwe.supabase.co/storage/v1/object/public/products/supplier_banner_1790581721988_4hnupy6deyk.jpeg",
+    "bannerTitle": "",
+    "bannerSubtitle": "",
+    "bannerBadge": "",
+    "bannerButtonText": "",
+    "bannerButtonLink": "",
+    "bannerOverlayOpacity": 19,
+    "bannerHeight": 540,
+    "bannerImageFit": "contain",
+    "sectionBadge": "",
+    "sectionTitle": "ASUS x GeForce RTX 50 Series Laptops",
+    "sectionDescription": "Selected ASUS laptops powered by NVIDIA GeForce RTX 50 Series graphics for study, creative work, gaming and more.",
+    "selectedProductIds": [
+      "029fe0b2-a35f-4da2-b20a-2dcbcfb35aa4",
+      "4fad44e0-61cb-4669-945f-c99739492e4d",
+      "e53f5516-a670-4dba-82e0-38ff10003293",
+      "c4b0da8e-5a03-494e-b582-85ed14e0e9e4",
+      "2a951f52-b544-4e66-88fb-4ea5ec24789c",
+      "b30d1841-e8df-437b-a544-9e18f2d96b57"
+    ]
   }
 }

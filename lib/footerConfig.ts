@@ -165,8 +165,9 @@ export function getFooterConfig(): FooterConfig {
  */
 export async function fetchFooterConfig(): Promise<FooterConfig> {
   try {
-    const res = await fetch('/api/settings/footer_config');
-    if (res.ok) {
+    const res = await fetch('/api/settings/footer_config', { cache: 'no-store' });
+    const contentType = res.headers.get('content-type') || '';
+    if (res.ok && contentType.includes('application/json')) {
       const result = await res.json();
       if (result && result.data && typeof result.data === 'object' && Array.isArray(result.data.columns)) {
         const formatted = formatParsedConfig(result.data);
@@ -198,6 +199,7 @@ export function saveFooterConfig(config: FooterConfig): void {
   // Persist to server / database asynchronously
   fetch('/api/settings/footer_config', {
     method: 'POST',
+    cache: 'no-store',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ value: config }),
   }).catch((err) => {
@@ -221,10 +223,12 @@ export async function saveFooterConfigAsync(config: FooterConfig): Promise<boole
   try {
     const res = await fetch('/api/settings/footer_config', {
       method: 'POST',
+      cache: 'no-store',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ value: config }),
     });
-    return res.ok;
+    const contentType = res.headers.get('content-type') || '';
+    return res.ok && contentType.includes('application/json');
   } catch (err) {
     console.error('[FooterConfig] Failed to persist footer config to server:', err);
     return false;
@@ -245,7 +249,7 @@ export async function resetFooterConfig(): Promise<FooterConfig> {
   }
 
   try {
-    await fetch('/api/settings/footer_config', { method: 'DELETE' });
+    await fetch('/api/settings/footer_config', { method: 'DELETE', cache: 'no-store' });
   } catch (err) {
     console.warn('[FooterConfig] Failed to reset footer config on server:', err);
   }

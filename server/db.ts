@@ -39,6 +39,7 @@ export function getDbPool(): mysql.Pool | null {
       keepAliveInitialDelay: 10000,
       connectTimeout: 5000,
       charset: 'utf8mb4',
+      decimalNumbers: true,
     });
 
     return pool;

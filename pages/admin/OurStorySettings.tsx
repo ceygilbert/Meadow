@@ -11,7 +11,9 @@ import {
   ShieldCheck, 
   Sparkles,
   Check,
-  AlertCircle
+  AlertCircle,
+  Upload,
+  Loader2
 } from 'lucide-react';
 import { OurStorySettings, AwardCardItem } from '../../types';
 import { fetchOurStorySettings, saveOurStorySettings, DEFAULT_OUR_STORY_SETTINGS } from '../../services/ourStoryService';
@@ -21,6 +23,7 @@ const OurStorySettingsPage: React.FC = () => {
   const [originalSettings, setOriginalSettings] = useState<OurStorySettings>(DEFAULT_OUR_STORY_SETTINGS);
   const [loading, setLoading] = useState<boolean>(true);
   const [saving, setSaving] = useState<boolean>(false);
+  const [uploadingField, setUploadingField] = useState<string | null>(null);
   const [toast, setToast] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
 
   // Modal / Editing state for Award Cards
@@ -78,6 +81,50 @@ const OurStorySettingsPage: React.FC = () => {
     if (window.confirm('Reset Our Story settings back to system defaults?')) {
       setSettings(DEFAULT_OUR_STORY_SETTINGS);
       showToast('success', 'Reset to defaults. Click "Save Changes" to persist.');
+    }
+  };
+
+  const handleImageUpload = async (
+    field: 'hero_image_url' | 'foundations_image_url' | 'locations_image_url' | 'award_logo',
+    e: React.ChangeEvent<HTMLInputElement>
+  ) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (!file.type.startsWith('image/')) {
+      showToast('error', 'Please select a valid image file (JPG, PNG, WEBP, GIF).');
+      e.target.value = '';
+      return;
+    }
+
+    setUploadingField(field);
+    try {
+      const formData = new FormData();
+      formData.append('file', file);
+      const res = await fetch('/api/upload?bucket=our_story', {
+        method: 'POST',
+        cache: 'no-store',
+        body: formData,
+      });
+      const contentType = res.headers.get('content-type') || '';
+      if (!contentType.includes('application/json')) {
+        throw new Error(`Upload API returned non-JSON response (HTTP ${res.status}).`);
+      }
+      const data = await res.json();
+      if (!res.ok || !data.publicUrl) {
+        throw new Error(data.error || 'Failed to upload image to MySQL.');
+      }
+
+      if (field === 'award_logo') {
+        setCardFormData((prev) => ({ ...prev, logo_url: data.publicUrl }));
+      } else {
+        setSettings((prev) => ({ ...prev, [field]: data.publicUrl }));
+      }
+      showToast('success', 'Image uploaded to MySQL! Click "Save" to publish.');
+    } catch (err: any) {
+      showToast('error', 'Upload failed: ' + (err.message || 'Unknown error'));
+    } finally {
+      setUploadingField(null);
+      e.target.value = '';
     }
   };
 
@@ -269,13 +316,25 @@ const OurStorySettingsPage: React.FC = () => {
 
           <div className="space-y-4">
             <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-2">Hero Image URL</label>
-            <input
-              type="text"
-              value={settings.hero_image_url || ''}
-              onChange={(e) => setSettings({ ...settings, hero_image_url: e.target.value })}
-              className="w-full px-4 py-3 rounded-xl border border-slate-200 text-xs font-semibold focus:outline-none focus:border-slate-900 mb-3"
-              placeholder="https://..."
-            />
+            <div className="flex items-center gap-2 mb-3">
+              <input
+                type="text"
+                value={settings.hero_image_url || ''}
+                onChange={(e) => setSettings({ ...settings, hero_image_url: e.target.value })}
+                className="flex-1 px-4 py-3 rounded-xl border border-slate-200 text-xs font-semibold focus:outline-none focus:border-slate-900"
+                placeholder="https://... or upload image"
+              />
+              <label className="px-4 py-3 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 text-xs font-bold flex items-center gap-1.5 cursor-pointer shrink-0">
+                {uploadingField === 'hero_image_url' ? <Loader2 size={14} className="animate-spin" /> : <Upload size={14} />}
+                <span>Upload</span>
+                <input
+                  type="file"
+                  accept="image/*"
+                  className="hidden"
+                  onChange={(e) => handleImageUpload('hero_image_url', e)}
+                />
+              </label>
+            </div>
             <div className="relative aspect-video rounded-2xl bg-slate-100 overflow-hidden border border-slate-200 flex items-center justify-center">
               {settings.hero_image_url ? (
                 <img src={settings.hero_image_url} alt="Hero Preview" className="w-full h-full object-cover" />
@@ -358,12 +417,24 @@ const OurStorySettingsPage: React.FC = () => {
 
           <div className="space-y-4">
             <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-2">Side Image URL</label>
-            <input
-              type="text"
-              value={settings.foundations_image_url || ''}
-              onChange={(e) => setSettings({ ...settings, foundations_image_url: e.target.value })}
-              className="w-full px-4 py-3 rounded-xl border border-slate-200 text-xs font-semibold focus:outline-none focus:border-slate-900 mb-3"
-            />
+            <div className="flex items-center gap-2 mb-3">
+              <input
+                type="text"
+                value={settings.foundations_image_url || ''}
+                onChange={(e) => setSettings({ ...settings, foundations_image_url: e.target.value })}
+                className="flex-1 px-4 py-3 rounded-xl border border-slate-200 text-xs font-semibold focus:outline-none focus:border-slate-900"
+              />
+              <label className="px-4 py-3 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 text-xs font-bold flex items-center gap-1.5 cursor-pointer shrink-0">
+                {uploadingField === 'foundations_image_url' ? <Loader2 size={14} className="animate-spin" /> : <Upload size={14} />}
+                <span>Upload</span>
+                <input
+                  type="file"
+                  accept="image/*"
+                  className="hidden"
+                  onChange={(e) => handleImageUpload('foundations_image_url', e)}
+                />
+              </label>
+            </div>
             <div className="relative aspect-[3/4] max-h-[400px] mx-auto rounded-2xl bg-slate-100 overflow-hidden border border-slate-200 flex items-center justify-center">
               {settings.foundations_image_url ? (
                 <img src={settings.foundations_image_url} alt="Foundations Preview" className="w-full h-full object-cover" />
@@ -441,12 +512,24 @@ const OurStorySettingsPage: React.FC = () => {
 
           <div className="space-y-4">
             <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-2">Location Banner Image URL</label>
-            <input
-              type="text"
-              value={settings.locations_image_url || ''}
-              onChange={(e) => setSettings({ ...settings, locations_image_url: e.target.value })}
-              className="w-full px-4 py-3 rounded-xl border border-slate-200 text-xs font-semibold focus:outline-none focus:border-slate-900 mb-3"
-            />
+            <div className="flex items-center gap-2 mb-3">
+              <input
+                type="text"
+                value={settings.locations_image_url || ''}
+                onChange={(e) => setSettings({ ...settings, locations_image_url: e.target.value })}
+                className="flex-1 px-4 py-3 rounded-xl border border-slate-200 text-xs font-semibold focus:outline-none focus:border-slate-900"
+              />
+              <label className="px-4 py-3 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 text-xs font-bold flex items-center gap-1.5 cursor-pointer shrink-0">
+                {uploadingField === 'locations_image_url' ? <Loader2 size={14} className="animate-spin" /> : <Upload size={14} />}
+                <span>Upload</span>
+                <input
+                  type="file"
+                  accept="image/*"
+                  className="hidden"
+                  onChange={(e) => handleImageUpload('locations_image_url', e)}
+                />
+              </label>
+            </div>
             <div className="relative aspect-video rounded-2xl bg-slate-100 overflow-hidden border border-slate-200 flex items-center justify-center">
               {settings.locations_image_url ? (
                 <img src={settings.locations_image_url} alt="Locations Preview" className="w-full h-full object-cover" />
@@ -680,13 +763,25 @@ const OurStorySettingsPage: React.FC = () => {
 
               <div>
                 <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">Company Logo Image URL (Optional)</label>
-                <input
-                  type="text"
-                  value={cardFormData.logo_url || ''}
-                  onChange={(e) => setCardFormData({ ...cardFormData, logo_url: e.target.value })}
-                  className="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-xs font-semibold"
-                  placeholder="https://..."
-                />
+                <div className="flex items-center gap-2">
+                  <input
+                    type="text"
+                    value={cardFormData.logo_url || ''}
+                    onChange={(e) => setCardFormData({ ...cardFormData, logo_url: e.target.value })}
+                    className="flex-1 px-4 py-2.5 rounded-xl border border-slate-200 text-xs font-semibold"
+                    placeholder="https://... or upload logo"
+                  />
+                  <label className="px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 text-xs font-bold flex items-center gap-1.5 cursor-pointer shrink-0">
+                    {uploadingField === 'award_logo' ? <Loader2 size={13} className="animate-spin" /> : <Upload size={13} />}
+                    <span>Upload</span>
+                    <input
+                      type="file"
+                      accept="image/*"
+                      className="hidden"
+                      onChange={(e) => handleImageUpload('award_logo', e)}
+                    />
+                  </label>
+                </div>
               </div>
 
               <div>

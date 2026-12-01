@@ -346,6 +346,13 @@ const ProductManagement: React.FC = () => {
     const fullPayload: any = {
       ...restFormData,
       slug,
+      category_id: formData.category_id || '',
+      subcategory_id: formData.subcategory_id || null,
+      brand_id: formData.brand_id || '',
+      unit_id: formData.unit_id || null,
+      price: Number(formData.price) || 0,
+      discount_value: Number(formData.discount_value) || 0,
+      stock: Number(formData.stock) || 0,
       image_url: primaryImage,
       specs: specsWithExtra,
       additional_details: formData.additional_details || '',
@@ -354,7 +361,7 @@ const ProductManagement: React.FC = () => {
       is_published: isPubVal,
     };
 
-    const saveToSupabase = async (payloadToSave: any) => {
+    const saveToDatabase = async (payloadToSave: any) => {
       if (editingId) {
         const { stock, id, created_at, images, ...updatePayload } = payloadToSave;
         const { error: updateError } = await supabase
@@ -373,25 +380,25 @@ const ProductManagement: React.FC = () => {
 
     try {
       try {
-        await saveToSupabase(fullPayload);
+        await saveToDatabase(fullPayload);
       } catch (firstErr: any) {
         const errMsg = firstErr?.message || '';
-        // If database schema does not have optional columns yet, fallback gracefully
-        if (errMsg.includes('additional_details') || errMsg.includes('ddr_type') || errMsg.includes('images') || errMsg.includes('status') || errMsg.includes('is_published') || errMsg.includes('Unknown column') || errMsg.includes('schema cache') || errMsg.includes('column')) {
-          console.warn("Retrying save without optional root columns (status & data safely stored in specs)...", errMsg);
+        // If database schema does not have root status/is_published columns, retry while preserving additional_details & ddr_type
+        if (errMsg.includes('status') || errMsg.includes('is_published') || errMsg.includes('images') || errMsg.includes('Unknown column') || errMsg.includes('schema cache') || errMsg.includes('column')) {
+          console.warn("Retrying save without optional status root columns (safely stored in specs)...", errMsg);
           const safePayload = { ...fullPayload };
-          delete safePayload.additional_details;
-          delete safePayload.ddr_type;
           delete safePayload.images;
           delete safePayload.status;
           delete safePayload.is_published;
-          
-          await saveToSupabase(safePayload);
+          if (errMsg.includes('additional_details')) delete safePayload.additional_details;
+          if (errMsg.includes('ddr_type')) delete safePayload.ddr_type;
+
+          await saveToDatabase(safePayload);
         } else {
           throw firstErr;
         }
       }
-      
+
       setIsModalOpen(false);
       setEditingId(null);
       resetForm();

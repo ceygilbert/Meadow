@@ -27,22 +27,24 @@ const getEnvVar = (key: string): string => {
   return '';
 };
 
-// Database driver switch: 'mysql' or 'supabase'
+// Database driver switch: defaults to 'mysql' across Admin & Frontend
+const DB_DRIVER_KEY = 'meadow_db_driver_v2';
+
 export const getActiveDatabaseDriver = (): 'mysql' | 'supabase' => {
   try {
-    const stored = localStorage.getItem('meadow_db_driver');
+    const stored = localStorage.getItem(DB_DRIVER_KEY);
     if (stored === 'mysql' || stored === 'supabase') return stored;
   } catch {}
 
-  const envDriver = getEnvVar('USE_MYSQL') || getEnvVar('DB_DRIVER');
-  if (envDriver === 'true' || envDriver === 'mysql') return 'mysql';
+  const envDriver = getEnvVar('DB_DRIVER');
+  if (envDriver === 'supabase') return 'supabase';
 
-  return 'supabase';
+  return 'mysql';
 };
 
 export const setDatabaseDriver = (driver: 'mysql' | 'supabase') => {
   try {
-    localStorage.setItem('meadow_db_driver', driver);
+    localStorage.setItem(DB_DRIVER_KEY, driver);
     window.location.reload();
   } catch (e) {
     console.warn('Failed to persist db driver:', e);

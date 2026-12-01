@@ -1,4 +1,3 @@
-import { supabase } from '../lib/supabase';
 import { OurStorySettings } from '../types';
 
 export const DEFAULT_OUR_STORY_SETTINGS: OurStorySettings = {
@@ -91,8 +90,6 @@ export const DEFAULT_OUR_STORY_SETTINGS: OurStorySettings = {
 };
 
 const LOCAL_STORAGE_KEY = 'meadow_our_story_settings';
-const DB_SETTINGS_ID = '00000000-0000-0000-0000-000000000002';
-const DB_PREFIX = 'OUR_STORY_SETTINGS:';
 
 function sanitizeOurStorySettings(raw: Partial<OurStorySettings> | null | undefined): OurStorySettings {
   if (!raw) return { ...DEFAULT_OUR_STORY_SETTINGS };
@@ -140,53 +137,33 @@ function sanitizeOurStorySettings(raw: Partial<OurStorySettings> | null | undefi
 }
 
 export async function fetchOurStorySettings(): Promise<OurStorySettings> {
-  // 1. Try reading from dedicated Supabase table 'our_story_settings'
+  // 1. Primary: Fetch authoritative settings from MySQL via /api/settings/our_story
   try {
-    const { data, error } = await supabase
-      .from('our_story_settings')
-      .select('*')
-      .eq('id', 'our_story')
-      .maybeSingle();
-
-    if (!error && data) {
-      const merged = sanitizeOurStorySettings(data);
-      localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(merged));
-      return merged;
+    const res = await fetch('/api/settings/our_story', { cache: 'no-store' });
+    const contentType = res.headers.get('content-type') || '';
+    if (res.ok && contentType.includes('application/json')) {
+      const json = await res.json();
+      if (json && json.data && typeof json.data === 'object') {
+        const merged = sanitizeOurStorySettings(json.data);
+        try {
+          localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(merged));
+        } catch {}
+        return merged;
+      }
     }
   } catch (err) {
-    // Ignore and fallback
+    console.warn('[OurStorySettings] MySQL API fetch warning:', err);
   }
 
-  // 2. Query system database row in units table
+  // 2. Fallback to LocalStorage cache if offline
   try {
-    const { data, error } = await supabase
-      .from('units')
-      .select('*')
-      .eq('id', DB_SETTINGS_ID)
-      .maybeSingle();
-
-    if (!error && data && data.name && data.name.startsWith(DB_PREFIX)) {
-      const jsonStr = data.name.substring(DB_PREFIX.length);
-      const parsed = JSON.parse(jsonStr);
-      const merged = sanitizeOurStorySettings(parsed);
-      localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(merged));
-      return merged;
-    }
-  } catch (err) {
-    console.warn('Unable to query our story settings from database:', err);
-  }
-
-  // 3. Fallback to LocalStorage
-  const cached = localStorage.getItem(LOCAL_STORAGE_KEY);
-  if (cached) {
-    try {
+    const cached = localStorage.getItem(LOCAL_STORAGE_KEY);
+    if (cached) {
       const parsed = JSON.parse(cached);
-      const merged = sanitizeOurStorySettings(parsed);
-      localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(merged));
-      return merged;
-    } catch (e) {
-      console.error('Error parsing cached our story settings:', e);
+      return sanitizeOurStorySettings(parsed);
     }
+  } catch (e) {
+    console.error('Error parsing cached our story settings:', e);
   }
 
   return { ...DEFAULT_OUR_STORY_SETTINGS };
@@ -195,49 +172,36 @@ export async function fetchOurStorySettings(): Promise<OurStorySettings> {
 export async function saveOurStorySettings(settings: OurStorySettings): Promise<{ success: boolean; message?: string }> {
   const settingsToSave = {
     ...settings,
-    updated_at: new Date().toISOString()
+    id: 'our_story',
+    updated_at: new Date().toISOString(),
   };
 
-  // 1. Update local storage cache
-  localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(settingsToSave));
+  // 1. Persist directly to MySQL `app_settings` via backend API
+  const res = await fetch('/api/settings/our_story', {
+    method: 'POST',
+    cache: 'no-store',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ value: settingsToSave }),
+  });
 
-  let savedToDb = false;
+  const contentType = res.headers.get('content-type') || '';
+  if (!contentType.includes('application/json')) {
+    throw new Error(`Server returned non-JSON response (HTTP ${res.status}).`);
+  }
+  const result = await res.json();
+  if (!res.ok) {
+    throw new Error(result.error || 'Failed to save Our Story settings to MySQL.');
+  }
 
-  // 2. Try saving to 'our_story_settings' table
+  // 2. Update local cache after MySQL save succeeds
   try {
-    const { error } = await supabase
-      .from('our_story_settings')
-      .upsert(settingsToSave, { onConflict: 'id' });
+    localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(settingsToSave));
+  } catch {}
 
-    if (!error) {
-      savedToDb = true;
-    }
-  } catch (err) {
-    // Table may not exist yet
-  }
-
-  // 3. Save to database system settings record ('units' table persistence)
-  try {
-    const dbPayload = {
-      id: DB_SETTINGS_ID,
-      name: DB_PREFIX + JSON.stringify(settingsToSave)
-    };
-    const { error } = await supabase
-      .from('units')
-      .upsert(dbPayload, { onConflict: 'id' });
-
-    if (!error) {
-      savedToDb = true;
-    } else {
-      console.warn('Database save warning:', error.message);
-    }
-  } catch (err: any) {
-    console.warn('Error persisting our story settings to database:', err);
-  }
-
-  if (savedToDb) {
-    return { success: true, message: 'Our Story settings saved to database successfully!' };
-  } else {
-    return { success: true, message: 'Settings saved locally.' };
-  }
+  return {
+    success: true,
+    message: result.storage === 'mysql'
+      ? 'Our Story settings saved to MySQL database successfully!'
+      : 'Our Story settings saved successfully!',
+  };
 }

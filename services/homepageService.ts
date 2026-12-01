@@ -1,4 +1,3 @@
-import { supabase } from '../lib/supabase';
 import { HomePageSettings } from '../types';
 
 export const DEFAULT_HOMEPAGE_SETTINGS: HomePageSettings = {
@@ -51,133 +50,100 @@ export const DEFAULT_HOMEPAGE_SETTINGS: HomePageSettings = {
 };
 
 const LOCAL_STORAGE_KEY = 'meadow_homepage_settings';
-const DB_SETTINGS_ID = '00000000-0000-0000-0000-000000000001';
-const DB_PREFIX = 'HOMEPAGE_SETTINGS:';
+
+function mergeHomePageSettings(raw: any): HomePageSettings {
+  if (!raw || typeof raw !== 'object') {
+    return { ...DEFAULT_HOMEPAGE_SETTINGS };
+  }
+  return {
+    id: 'home',
+    hero_bg_text: raw.hero_bg_text ?? DEFAULT_HOMEPAGE_SETTINGS.hero_bg_text,
+    hero_title: raw.hero_title ?? DEFAULT_HOMEPAGE_SETTINGS.hero_title,
+    hero_subtitle: raw.hero_subtitle ?? DEFAULT_HOMEPAGE_SETTINGS.hero_subtitle,
+    banners: Array.isArray(raw.banners) && raw.banners.length > 0 ? raw.banners : DEFAULT_HOMEPAGE_SETTINGS.banners,
+    categories: Array.isArray(raw.categories) && raw.categories.length > 0 ? raw.categories : DEFAULT_HOMEPAGE_SETTINGS.categories,
+    custom_pc_title: raw.custom_pc_title ?? DEFAULT_HOMEPAGE_SETTINGS.custom_pc_title,
+    custom_pc_subtitle: raw.custom_pc_subtitle ?? DEFAULT_HOMEPAGE_SETTINGS.custom_pc_subtitle,
+    custom_pc_btn_text: raw.custom_pc_btn_text ?? DEFAULT_HOMEPAGE_SETTINGS.custom_pc_btn_text,
+    custom_pc_btn_link: raw.custom_pc_btn_link ?? DEFAULT_HOMEPAGE_SETTINGS.custom_pc_btn_link,
+    custom_pc_bg_image: raw.custom_pc_bg_image ?? DEFAULT_HOMEPAGE_SETTINGS.custom_pc_bg_image,
+    store_section_title: raw.store_section_title ?? DEFAULT_HOMEPAGE_SETTINGS.store_section_title,
+    store_card_title: raw.store_card_title ?? DEFAULT_HOMEPAGE_SETTINGS.store_card_title,
+    store_btn_text: raw.store_btn_text ?? DEFAULT_HOMEPAGE_SETTINGS.store_btn_text,
+    store_btn_link: raw.store_btn_link ?? DEFAULT_HOMEPAGE_SETTINGS.store_btn_link,
+    store_video_label: raw.store_video_label ?? DEFAULT_HOMEPAGE_SETTINGS.store_video_label,
+    store_media_url: raw.store_media_url ?? DEFAULT_HOMEPAGE_SETTINGS.store_media_url,
+    store_media_type: raw.store_media_type ?? DEFAULT_HOMEPAGE_SETTINGS.store_media_type,
+    updated_at: raw.updated_at,
+  };
+}
 
 export async function fetchHomePageSettings(): Promise<HomePageSettings> {
-  // 1. Try reading from Supabase table 'homepage_settings' first
+  // 1. Primary: Fetch authoritative settings from MySQL via /api/settings/homepage_settings
   try {
-    const { data, error } = await supabase
-      .from('homepage_settings')
-      .select('*')
-      .eq('id', 'home')
-      .maybeSingle();
-
-    if (!error && data) {
-      const merged: HomePageSettings = {
-        id: 'home',
-        hero_bg_text: data.hero_bg_text ?? DEFAULT_HOMEPAGE_SETTINGS.hero_bg_text,
-        hero_title: data.hero_title ?? DEFAULT_HOMEPAGE_SETTINGS.hero_title,
-        hero_subtitle: data.hero_subtitle ?? DEFAULT_HOMEPAGE_SETTINGS.hero_subtitle,
-        banners: Array.isArray(data.banners) && data.banners.length > 0 ? data.banners : DEFAULT_HOMEPAGE_SETTINGS.banners,
-        categories: Array.isArray(data.categories) && data.categories.length > 0 ? data.categories : DEFAULT_HOMEPAGE_SETTINGS.categories,
-        custom_pc_title: data.custom_pc_title ?? DEFAULT_HOMEPAGE_SETTINGS.custom_pc_title,
-        custom_pc_subtitle: data.custom_pc_subtitle ?? DEFAULT_HOMEPAGE_SETTINGS.custom_pc_subtitle,
-        custom_pc_btn_text: data.custom_pc_btn_text ?? DEFAULT_HOMEPAGE_SETTINGS.custom_pc_btn_text,
-        custom_pc_btn_link: data.custom_pc_btn_link ?? DEFAULT_HOMEPAGE_SETTINGS.custom_pc_btn_link,
-        custom_pc_bg_image: data.custom_pc_bg_image ?? DEFAULT_HOMEPAGE_SETTINGS.custom_pc_bg_image,
-        store_section_title: data.store_section_title ?? DEFAULT_HOMEPAGE_SETTINGS.store_section_title,
-        store_card_title: data.store_card_title ?? DEFAULT_HOMEPAGE_SETTINGS.store_card_title,
-        store_btn_text: data.store_btn_text ?? DEFAULT_HOMEPAGE_SETTINGS.store_btn_text,
-        store_btn_link: data.store_btn_link ?? DEFAULT_HOMEPAGE_SETTINGS.store_btn_link,
-        store_video_label: data.store_video_label ?? DEFAULT_HOMEPAGE_SETTINGS.store_video_label,
-        store_media_url: data.store_media_url ?? DEFAULT_HOMEPAGE_SETTINGS.store_media_url,
-        store_media_type: data.store_media_type ?? DEFAULT_HOMEPAGE_SETTINGS.store_media_type,
-        updated_at: data.updated_at
-      };
-      localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(merged));
-      return merged;
+    const res = await fetch('/api/settings/homepage_settings', { cache: 'no-store' });
+    const contentType = res.headers.get('content-type') || '';
+    if (res.ok && contentType.includes('application/json')) {
+      const json = await res.json();
+      if (json && json.data && typeof json.data === 'object') {
+        const merged = mergeHomePageSettings(json.data);
+        try {
+          localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(merged));
+        } catch {}
+        return merged;
+      }
     }
   } catch (err) {
-    // Ignore and fallback
+    console.warn('[HomePageSettings] MySQL API fetch warning:', err);
   }
 
-  // 2. Query system settings row in database
+  // 2. Fallback to LocalStorage cache if offline
   try {
-    const { data, error } = await supabase
-      .from('units')
-      .select('*')
-      .eq('id', DB_SETTINGS_ID)
-      .maybeSingle();
-
-    if (!error && data && data.name && data.name.startsWith(DB_PREFIX)) {
-      const jsonStr = data.name.substring(DB_PREFIX.length);
-      const parsed = JSON.parse(jsonStr);
-      const merged: HomePageSettings = {
-        ...DEFAULT_HOMEPAGE_SETTINGS,
-        ...parsed
-      };
-      localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(merged));
-      return merged;
+    const cached = localStorage.getItem(LOCAL_STORAGE_KEY);
+    if (cached) {
+      return mergeHomePageSettings(JSON.parse(cached));
     }
-  } catch (err) {
-    console.warn('Unable to query homepage settings from database:', err);
+  } catch (e) {
+    console.error('Error parsing cached homepage settings:', e);
   }
 
-  // 3. Fallback to LocalStorage
-  const cached = localStorage.getItem(LOCAL_STORAGE_KEY);
-  if (cached) {
-    try {
-      return {
-        ...DEFAULT_HOMEPAGE_SETTINGS,
-        ...JSON.parse(cached)
-      };
-    } catch (e) {
-      console.error('Error parsing cached homepage settings:', e);
-    }
-  }
-
-  return DEFAULT_HOMEPAGE_SETTINGS;
+  return { ...DEFAULT_HOMEPAGE_SETTINGS };
 }
 
 export async function saveHomePageSettings(settings: HomePageSettings): Promise<{ success: boolean; message?: string }> {
   const settingsToSave = {
     ...settings,
     id: 'home',
-    updated_at: new Date().toISOString()
+    updated_at: new Date().toISOString(),
   };
 
-  // 1. Update local storage cache
-  localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(settingsToSave));
+  // 1. Persist directly to MySQL `app_settings` via backend API
+  const res = await fetch('/api/settings/homepage_settings', {
+    method: 'POST',
+    cache: 'no-store',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ value: settingsToSave }),
+  });
 
-  let savedToDb = false;
+  const contentType = res.headers.get('content-type') || '';
+  if (!contentType.includes('application/json')) {
+    throw new Error(`Server returned non-JSON response (HTTP ${res.status}).`);
+  }
+  const result = await res.json();
+  if (!res.ok) {
+    throw new Error(result.error || 'Failed to save Home Page settings to MySQL.');
+  }
 
-  // 2. Try saving to 'homepage_settings' table
+  // 2. Update local cache after MySQL save succeeds
   try {
-    const { error } = await supabase
-      .from('homepage_settings')
-      .upsert(settingsToSave, { onConflict: 'id' });
+    localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(settingsToSave));
+  } catch {}
 
-    if (!error) {
-      savedToDb = true;
-    }
-  } catch (err) {
-    // Table may not exist yet
-  }
-
-  // 3. Save to database system settings record ('units' table persistence)
-  try {
-    const dbPayload = {
-      id: DB_SETTINGS_ID,
-      name: DB_PREFIX + JSON.stringify(settingsToSave)
-    };
-    const { error } = await supabase
-      .from('units')
-      .upsert(dbPayload, { onConflict: 'id' });
-
-    if (!error) {
-      savedToDb = true;
-    } else {
-      console.warn('Database save warning:', error.message);
-    }
-  } catch (err: any) {
-    console.warn('Error persisting homepage settings to database:', err);
-  }
-
-  if (savedToDb) {
-    return { success: true, message: 'Home page settings saved to database successfully!' };
-  } else {
-    return { success: true, message: 'Settings saved locally.' };
-  }
+  return {
+    success: true,
+    message: result.storage === 'mysql'
+      ? 'Home page settings saved to MySQL database successfully!'
+      : 'Home page settings saved successfully!',
+  };
 }
 
