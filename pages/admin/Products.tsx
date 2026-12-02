@@ -46,9 +46,10 @@ import {
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { generateProductDescription } from '../../services/geminiService';
-import { Product, Category, Brand, Unit, SubCategory, getProductStatus, isProductPublished } from '../../types';
+import { Product, ProductVariantGroup, Category, Brand, Unit, SubCategory, getProductStatus, isProductPublished } from '../../types';
 import { supabase } from '../../lib/supabase';
 import { AdminTablePagination } from '../../components/AdminTablePagination';
+import { getProductVariants, getTotalVariantOptionCount, normalizeVariantGroups } from '../../lib/variants';
 
 const ProductManagement: React.FC = () => {
   const [products, setProducts] = useState<Product[]>([]);
@@ -100,6 +101,8 @@ const ProductManagement: React.FC = () => {
     is_custom_build: false,
     is_customised: false
   });
+  const [variantGroups, setVariantGroups] = useState<ProductVariantGroup[]>([]);
+  const [variantDrafts, setVariantDrafts] = useState<Record<number, { label: string; priceDelta: string }>>({});
 
   const insertSampleDetails = () => {
     const productName = formData.name || 'ASUS ExpertBook P1';
@@ -332,7 +335,8 @@ const ProductManagement: React.FC = () => {
     const statusVal = formData.status || 'published';
     const isPubVal = statusVal === 'published';
 
-    const specsWithExtra = {
+    const cleanedVariants = normalizeVariantGroups(variantGroups);
+    const specsWithExtra: Record<string, any> = {
       ...(formData.specs || {}),
       additional_details: formData.additional_details || '',
       ddr_type: formData.ddr_type || '',
@@ -340,8 +344,13 @@ const ProductManagement: React.FC = () => {
       status: statusVal,
       is_published: isPubVal,
     };
+    if (cleanedVariants.length > 0) {
+      specsWithExtra.variants = cleanedVariants;
+    } else {
+      delete specsWithExtra.variants;
+    }
 
-    const { images: _ignoreRootImages, ...restFormData } = formData as any;
+    const { images: _ignoreRootImages, variants: _ignoreRootVariants, ...restFormData } = formData as any;
 
     const fullPayload: any = {
       ...restFormData,
@@ -493,6 +502,8 @@ const ProductManagement: React.FC = () => {
       is_custom_build: false,
       is_customised: false
     });
+    setVariantGroups([]);
+    setVariantDrafts({});
   };
 
   const handleEdit = (product: Product) => {
@@ -535,6 +546,8 @@ const ProductManagement: React.FC = () => {
       is_custom_build: product.is_custom_build,
       is_customised: product.is_customised
     });
+    setVariantGroups(getProductVariants(product));
+    setVariantDrafts({});
     setEditingId(product.id);
     setIsModalOpen(true);
   };
@@ -654,16 +667,17 @@ const ProductManagement: React.FC = () => {
   const showDDRDropdown = selectedSubCategory && ['ram', 'motherboard', 'processor'].includes(selectedSubCategory.name.toLowerCase());
 
   const isDesktopOrLaptopCategory = React.useMemo(() => {
-    const catName = (selectedCategory?.name || '').toLowerCase();
-    const subName = (selectedSubCategory?.name || '').toLowerCase();
-    const prodName = (formData.name || '').toLowerCase();
+    if (!selectedCategory) return false;
+    const catName = (selectedCategory.name || '').trim().toLowerCase();
+    const catSlug = (selectedCategory.slug || '').trim().toLowerCase();
 
-    const targetCategories = ['laptop', 'laptops', 'desktop', 'desktops', 'prebuilt', 'pc', 'gaming pc', 'rig', 'workstation', 'all-in-one'];
-    const isCatMatch = targetCategories.some(tc => catName.includes(tc) || subName.includes(tc));
-    const isNameMatch = prodName.includes('laptop') || prodName.includes('desktop');
-
-    return isCatMatch || isNameMatch;
-  }, [selectedCategory, selectedSubCategory, formData.name]);
+    return (
+      catName.includes('desktop') ||
+      catName.includes('laptop') ||
+      catSlug.includes('desktop') ||
+      catSlug.includes('laptop')
+    );
+  }, [selectedCategory]);
 
   const getSpecValue = (key: string) => {
     return formData.specs?.[key] || '';
@@ -677,6 +691,55 @@ const ProductManagement: React.FC = () => {
         [key]: val
       }
     }));
+  };
+
+  const addVariantGroup = (presetName = '') => {
+    setVariantGroups(prev => [...prev, { name: presetName, options: [] }]);
+  };
+
+  const updateVariantGroupName = (groupIdx: number, name: string) => {
+    setVariantGroups(prev => prev.map((g, i) => (i === groupIdx ? { ...g, name } : g)));
+  };
+
+  const removeVariantGroup = (groupIdx: number) => {
+    setVariantGroups(prev => prev.filter((_, i) => i !== groupIdx));
+    setVariantDrafts(prev => {
+      const next: Record<number, { label: string; priceDelta: string }> = {};
+      (Object.entries(prev) as Array<[string, { label: string; priceDelta: string }]>).forEach(([k, v]) => {
+        const idx = Number(k);
+        if (idx < groupIdx) next[idx] = v;
+        else if (idx > groupIdx) next[idx - 1] = v;
+      });
+      return next;
+    });
+  };
+
+  const addVariantOption = (groupIdx: number) => {
+    const draft = variantDrafts[groupIdx] || { label: '', priceDelta: '' };
+    const cleanLabel = draft.label.trim();
+    if (!cleanLabel) return;
+    const parsedDelta = draft.priceDelta.trim() === '' ? 0 : parseFloat(draft.priceDelta);
+    const safeDelta = Number.isFinite(parsedDelta) ? parsedDelta : 0;
+
+    setVariantGroups(prev =>
+      prev.map((g, i) => {
+        if (i !== groupIdx) return g;
+        if (g.options.some(o => o.label.toLowerCase() === cleanLabel.toLowerCase())) {
+          return g;
+        }
+        return {
+          ...g,
+          options: [...g.options, { label: cleanLabel, price_delta: safeDelta }],
+        };
+      })
+    );
+    setVariantDrafts(prev => ({ ...prev, [groupIdx]: { label: '', priceDelta: '' } }));
+  };
+
+  const removeVariantOption = (groupIdx: number, optIdx: number) => {
+    setVariantGroups(prev =>
+      prev.map((g, i) => (i === groupIdx ? { ...g, options: g.options.filter((_, oi) => oi !== optIdx) } : g))
+    );
   };
 
   return (
@@ -966,9 +1029,16 @@ const ProductManagement: React.FC = () => {
 
                         {/* Inventory */}
                         <td className="py-4 px-4 whitespace-nowrap">
-                          <span className="text-xs font-medium text-slate-600">
-                            {p.stock} stock for 1 variants
-                          </span>
+                          {(() => {
+                            const variantOptionCount = getTotalVariantOptionCount(p);
+                            return (
+                              <span className="text-xs font-medium text-slate-600">
+                                {variantOptionCount > 0
+                                  ? `${p.stock} stock • ${variantOptionCount} variant${variantOptionCount === 1 ? '' : 's'}`
+                                  : `${p.stock} in stock`}
+                              </span>
+                            );
+                          })()}
                         </td>
 
                         {/* Actions (••• button with dropdown) */}
@@ -1515,6 +1585,162 @@ const ProductManagement: React.FC = () => {
                         {formData.is_customised ? <ToggleRight size={26} className="text-slate-900" /> : <ToggleLeft size={26} className="text-slate-300" />}
                       </button>
                     </label>
+
+                    {/* Flexible Product Variants Builder (Available for ALL Categories, Optional) */}
+                    <div className="pt-4 border-t border-slate-100 space-y-4">
+                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                        <div>
+                          <h5 className="text-xs font-bold uppercase tracking-wider text-slate-900 flex items-center gap-1.5">
+                            <Layers size={14} className="text-slate-700" />
+                            Product Variants (Optional)
+                          </h5>
+                          <p className="text-[11px] text-slate-500 mt-0.5">
+                            Add selectable options like Color, Size, Storage, Switch Type, etc. Leave empty if this product has no variants.
+                          </p>
+                        </div>
+                      </div>
+
+                      {/* Quick-add Variant Presets */}
+                      <div className="flex flex-wrap items-center gap-2">
+                        {['Color', 'Size', 'Storage', 'Switch Type'].map((preset) => {
+                          const alreadyAdded = variantGroups.some(
+                            (g) => g.name.trim().toLowerCase() === preset.toLowerCase()
+                          );
+                          return (
+                            <button
+                              key={preset}
+                              type="button"
+                              onClick={() => addVariantGroup(preset)}
+                              disabled={alreadyAdded}
+                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-semibold border border-slate-200 bg-white text-slate-700 hover:bg-slate-900 hover:text-white hover:border-slate-900 transition-colors disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+                            >
+                              <Plus size={12} />
+                              {preset}
+                            </button>
+                          );
+                        })}
+                        <button
+                          type="button"
+                          onClick={() => addVariantGroup('')}
+                          className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-[11px] font-bold bg-slate-900 text-white hover:bg-black transition-colors cursor-pointer"
+                        >
+                          <Plus size={12} />
+                          Custom Variant
+                        </button>
+                      </div>
+
+                      {/* Variant Groups List */}
+                      {variantGroups.length === 0 ? (
+                        <div className="rounded-lg border border-dashed border-slate-200 bg-slate-50/60 px-4 py-3 text-xs text-slate-500">
+                          No variants configured — customers will purchase this product directly without selecting options.
+                        </div>
+                      ) : (
+                        <div className="space-y-3">
+                          {variantGroups.map((group, groupIdx) => {
+                            const draft = variantDrafts[groupIdx] || { label: '', priceDelta: '' };
+                            return (
+                              <div
+                                key={groupIdx}
+                                className="rounded-xl border border-slate-200 bg-slate-50/50 p-3.5 space-y-3"
+                              >
+                                <div className="flex items-center gap-2">
+                                  <input
+                                    type="text"
+                                    placeholder="Variant name (e.g. Color, Size, Material)"
+                                    className="flex-1 px-3 py-1.5 bg-white border border-slate-200 rounded-lg text-xs font-bold text-slate-900 outline-none focus:border-slate-900"
+                                    value={group.name}
+                                    onChange={(e) => updateVariantGroupName(groupIdx, e.target.value)}
+                                  />
+                                  <button
+                                    type="button"
+                                    onClick={() => removeVariantGroup(groupIdx)}
+                                    className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors cursor-pointer"
+                                    title="Remove variant group"
+                                  >
+                                    <Trash2 size={14} />
+                                  </button>
+                                </div>
+
+                                {/* Added Options Pills */}
+                                {group.options.length > 0 && (
+                                  <div className="flex flex-wrap gap-2">
+                                    {group.options.map((opt, optIdx) => (
+                                      <span
+                                        key={`${opt.label}-${optIdx}`}
+                                        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-xs font-semibold text-slate-800 shadow-2xs"
+                                      >
+                                        <span>{opt.label}</span>
+                                        {opt.price_delta !== undefined && opt.price_delta !== 0 && (
+                                          <span className={`text-[10px] font-bold ${opt.price_delta > 0 ? 'text-emerald-600' : 'text-rose-600'}`}>
+                                            ({opt.price_delta > 0 ? `+RM${opt.price_delta}` : `-RM${Math.abs(opt.price_delta)}`})
+                                          </span>
+                                        )}
+                                        <button
+                                          type="button"
+                                          onClick={() => removeVariantOption(groupIdx, optIdx)}
+                                          className="text-slate-400 hover:text-rose-600 transition-colors cursor-pointer"
+                                          title="Remove option"
+                                        >
+                                          <X size={12} />
+                                        </button>
+                                      </span>
+                                    ))}
+                                  </div>
+                                )}
+
+                                {/* Add Option Input Row */}
+                                <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+                                  <input
+                                    type="text"
+                                    placeholder={`Add ${group.name || 'variant'} option (e.g. Black, M, 1TB)...`}
+                                    className="flex-1 px-3 py-1.5 bg-white border border-slate-200 rounded-lg text-xs outline-none focus:border-slate-900"
+                                    value={draft.label}
+                                    onChange={(e) =>
+                                      setVariantDrafts((prev) => ({
+                                        ...prev,
+                                        [groupIdx]: { ...draft, label: e.target.value },
+                                      }))
+                                    }
+                                    onKeyDown={(e) => {
+                                      if (e.key === 'Enter') {
+                                        e.preventDefault();
+                                        addVariantOption(groupIdx);
+                                      }
+                                    }}
+                                  />
+                                  <input
+                                    type="number"
+                                    step="0.01"
+                                    placeholder="Price +/- RM (0)"
+                                    className="w-full sm:w-36 px-3 py-1.5 bg-white border border-slate-200 rounded-lg text-xs outline-none focus:border-slate-900"
+                                    value={draft.priceDelta}
+                                    onChange={(e) =>
+                                      setVariantDrafts((prev) => ({
+                                        ...prev,
+                                        [groupIdx]: { ...draft, priceDelta: e.target.value },
+                                      }))
+                                    }
+                                    onKeyDown={(e) => {
+                                      if (e.key === 'Enter') {
+                                        e.preventDefault();
+                                        addVariantOption(groupIdx);
+                                      }
+                                    }}
+                                  />
+                                  <button
+                                    type="button"
+                                    onClick={() => addVariantOption(groupIdx)}
+                                    className="px-3.5 py-1.5 rounded-lg bg-slate-900 hover:bg-black text-white text-xs font-bold transition-colors shrink-0 cursor-pointer"
+                                  >
+                                    Add
+                                  </button>
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </div>
 
                     {isDesktopOrLaptopCategory && (
                       <div className="pt-4 border-t border-slate-100 space-y-4 mt-4">

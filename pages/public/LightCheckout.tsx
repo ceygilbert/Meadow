@@ -25,7 +25,13 @@ import {
 
 import PublicNavbar from '../../components/PublicNavbar';
 import { useAuth } from '../../lib/AuthContext';
-import { useCart } from '../../lib/CartContext';
+import { useCart, getItemDiscountedPrice } from '../../lib/CartContext';
+import {
+  cleanSelectedVariants,
+  formatSelectedVariants,
+  getItemVariantEntries,
+  resolveProductIdFromCartItem,
+} from '../../lib/variants';
 import { DEFAULT_STRIPE_PUBLISHABLE_KEY, DEFAULT_STRIPE_CHECKOUT_URL, redirectToStripeCheckout } from '../../lib/stripe';
 
 const LOGO_URL = "https://hxfftpvzumcvtnzbpegb.supabase.co/storage/v1/object/public/generals/Red%20Full%20Logo.png";
@@ -101,7 +107,7 @@ const LightCheckout: React.FC = () => {
   }, [contextCart]);
 
   const subtotal = useMemo(() => {
-    return cartItems.reduce((acc, item) => acc + (Number(item.price || 0) * (item.quantity || 1)), 0);
+    return cartItems.reduce((acc, item) => acc + (getItemDiscountedPrice(item) * (item.quantity || 1)), 0);
   }, [cartItems]);
 
   // Standard GDEX flat rate delivery across West Malaysia
@@ -200,11 +206,20 @@ const LightCheckout: React.FC = () => {
           payment_status: paymentMethod === 'Credit Card' ? 'pending' : 'paid',
           payment_method: resolvedMethod,
           notes: notes || '',
-          items: cartItems.map((item) => ({
-            product_id: item.id,
-            quantity: item.quantity || 1,
-            unit_price: Number(item.price || 0),
-          })),
+          items: cartItems.map((item) => {
+            const cleanedVariants = cleanSelectedVariants(item.selected_variants);
+            const variantLabel =
+              (typeof item.variant === 'string' && item.variant.trim()) ||
+              formatSelectedVariants(cleanedVariants) ||
+              null;
+            return {
+              product_id: resolveProductIdFromCartItem(item),
+              quantity: item.quantity || 1,
+              unit_price: getItemDiscountedPrice(item),
+              variant_label: variantLabel,
+              selected_variants: cleanedVariants,
+            };
+          }),
         }),
       });
       if (!apiRes.ok) {
@@ -555,28 +570,44 @@ const LightCheckout: React.FC = () => {
                     <Link to="/products" className="text-rose-600 font-bold hover:underline mt-1 inline-block">Browse Catalog</Link>
                   </div>
                 ) : (
-                  cartItems.map((item, idx) => (
-                    <div key={`${item.id}-${idx}`} className="flex items-start gap-3 pb-3 border-b border-slate-100 last:border-b-0">
-                      <div className="w-12 h-12 rounded-lg bg-slate-50 border border-slate-200/80 p-1 flex items-center justify-center shrink-0 overflow-hidden">
-                        {item.image_url || item.image ? (
-                          <img src={item.image_url || item.image} alt={item.name} className="w-full h-full object-contain" />
-                        ) : (
-                          <Box size={18} className="text-slate-300" />
-                        )}
-                      </div>
-                      <div className="flex-1 min-w-0">
-                        <h4 className="text-xs font-semibold text-slate-900 line-clamp-2 leading-tight">{item.name}</h4>
-                        <div className="flex items-center justify-between mt-1.5">
-                          <span className="text-xs font-bold text-slate-900">
-                            RM {Number(item.price || 0).toLocaleString('en-MY', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                          </span>
-                          <span className="text-[10px] font-semibold text-slate-500 bg-slate-100 px-1.5 py-0.5 rounded">
-                            Qty: {item.quantity || 1}
-                          </span>
+                  cartItems.map((item, idx) => {
+                    const variantEntries = getItemVariantEntries(item);
+                    const unitPrice = getItemDiscountedPrice(item);
+                    return (
+                      <div key={`${item.id}-${idx}`} className="flex items-start gap-3 pb-3 border-b border-slate-100 last:border-b-0">
+                        <div className="w-12 h-12 rounded-lg bg-slate-50 border border-slate-200/80 p-1 flex items-center justify-center shrink-0 overflow-hidden">
+                          {item.image_url || item.image ? (
+                            <img src={item.image_url || item.image} alt={item.name} className="w-full h-full object-contain" />
+                          ) : (
+                            <Box size={18} className="text-slate-300" />
+                          )}
+                        </div>
+                        <div className="flex-1 min-w-0">
+                          <h4 className="text-xs font-semibold text-slate-900 line-clamp-2 leading-tight">{item.name}</h4>
+                          {variantEntries.length > 0 && (
+                            <div className="flex flex-wrap gap-1 mt-1">
+                              {variantEntries.map(([k, v]) => (
+                                <span
+                                  key={`${k}-${v}`}
+                                  className="inline-flex items-center px-1.5 py-0.5 rounded bg-slate-100 text-[10px] font-semibold text-slate-700"
+                                >
+                                  {k}: {v}
+                                </span>
+                              ))}
+                            </div>
+                          )}
+                          <div className="flex items-center justify-between mt-1.5">
+                            <span className="text-xs font-bold text-slate-900">
+                              RM {unitPrice.toLocaleString('en-MY', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                            </span>
+                            <span className="text-[10px] font-semibold text-slate-500 bg-slate-100 px-1.5 py-0.5 rounded">
+                              Qty: {item.quantity || 1}
+                            </span>
+                          </div>
                         </div>
                       </div>
-                    </div>
-                  ))
+                    );
+                  })
                 )}
               </div>
 

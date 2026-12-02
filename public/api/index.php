@@ -263,6 +263,10 @@ if ($method === 'POST' && $route === '/db/query') {
             jsonResponse(['data' => $sanitizedRows, 'error' => null]);
         }
 
+        if ($table === 'order_items') {
+            ensureOrderItemVariantColumns($pdo);
+        }
+
         $allowedCols = getTableColumns($pdo, $table);
 
         // --- INSERT ---
@@ -506,6 +510,7 @@ if ($method === 'POST' && $route === '/orders') {
         jsonResponse(['error' => $errMsg ?: 'MySQL not configured'], 503);
     }
     try {
+        ensureOrderItemVariantColumns($pdo);
         $pdo->beginTransaction();
         $body = getJsonBody();
         $requestedId = isset($body['id']) ? trim((string)$body['id']) : '';
@@ -538,8 +543,8 @@ if ($method === 'POST' && $route === '/orders') {
         if (isset($body['items']) && is_array($body['items'])) {
             $checkProdStmt = $pdo->prepare('SELECT id FROM products WHERE id = ? LIMIT 1');
             $itemStmt = $pdo->prepare(
-                'INSERT INTO order_items (id, order_id, product_id, quantity, unit_price, created_at)
-                 VALUES (?, ?, ?, ?, ?, NOW())'
+                'INSERT INTO order_items (id, order_id, product_id, quantity, unit_price, variant_label, selected_variants, created_at)
+                 VALUES (?, ?, ?, ?, ?, ?, ?, NOW())'
             );
             $stockStmt = $pdo->prepare('UPDATE products SET stock = GREATEST(0, stock - ?) WHERE id = ?');
             foreach ($body['items'] as $item) {
@@ -555,12 +560,31 @@ if ($method === 'POST' && $route === '/orders') {
                 if (!$checkProdStmt->fetch()) {
                     continue;
                 }
+                $variantLabel = null;
+                if (isset($item['variant_label']) && trim((string)$item['variant_label']) !== '') {
+                    $variantLabel = substr(trim((string)$item['variant_label']), 0, 255);
+                } elseif (isset($item['variant']) && trim((string)$item['variant']) !== '') {
+                    $variantLabel = substr(trim((string)$item['variant']), 0, 255);
+                }
+                $selectedVariantsJson = null;
+                if (isset($item['selected_variants']) && is_array($item['selected_variants']) && count($item['selected_variants']) > 0) {
+                    $selectedVariantsJson = json_encode($item['selected_variants'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+                    if ($variantLabel === null) {
+                        $parts = [];
+                        foreach ($item['selected_variants'] as $vk => $vv) {
+                            $parts[] = trim((string)$vk) . ': ' . trim((string)$vv);
+                        }
+                        $variantLabel = substr(implode(' | ', $parts), 0, 255);
+                    }
+                }
                 $itemStmt->execute([
                     uuidV4(),
                     $orderId,
                     $prodId,
                     $qty,
                     isset($item['unit_price']) ? (float)$item['unit_price'] : 0.0,
+                    $variantLabel,
+                    $selectedVariantsJson,
                 ]);
                 $stockStmt->execute([$qty, $prodId]);
             }

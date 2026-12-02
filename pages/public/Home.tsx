@@ -47,6 +47,7 @@ import { useWishlist } from '../../lib/WishlistContext';
 import { supabase } from '../../lib/supabase';
 import { Product, Profile, Brand, HomePageSettings, isProductPublished } from '../../types';
 import { fetchHomePageSettings } from '../../services/homepageService';
+import { cleanSelectedVariants, formatSelectedVariants, resolveProductIdFromCartItem } from '../../lib/variants';
 
 interface CartItem extends Product {
   quantity: number;
@@ -618,13 +619,21 @@ const Home: React.FC = () => {
 
       for (const item of cart) {
         const itemPrice = calculateDiscountedPrice(item.price, item.discount_type, item.discount_value);
+        const realProdId = resolveProductIdFromCartItem(item);
+        const cleanedVariants = cleanSelectedVariants(item.selected_variants);
+        const variantLabel =
+          (typeof item.variant === 'string' && item.variant.trim()) ||
+          formatSelectedVariants(cleanedVariants) ||
+          null;
         await supabase.from('order_items').insert([{
           order_id: orderData.id,
-          product_id: item.id,
+          product_id: realProdId,
           quantity: item.quantity,
-          unit_price: itemPrice
+          unit_price: itemPrice,
+          variant_label: variantLabel,
+          selected_variants: cleanedVariants,
         }]);
-        await supabase.from('products').update({ stock: item.stock - item.quantity }).eq('id', item.id);
+        await supabase.from('products').update({ stock: Math.max(0, (item.stock || 0) - item.quantity) }).eq('id', realProdId);
       }
       setOrderSuccess(orderData.id);
       clearCart();

@@ -1,7 +1,14 @@
 import React, { createContext, useContext, useState, useEffect, useMemo, useCallback } from 'react';
+import {
+  buildCartLineId,
+  cleanSelectedVariants,
+  formatSelectedVariants,
+  resolveProductIdFromCartItem,
+} from './variants';
 
 export interface CartItem {
   id: string;
+  product_id?: string;
   name: string;
   slug?: string;
   price: number;
@@ -13,12 +20,13 @@ export interface CartItem {
   subcategory_id?: string;
   brand?: string;
   brand_id?: string;
-  specs?: Record<string, string>;
+  specs?: Record<string, any>;
   discount_type?: 'none' | 'percentage' | 'fixed' | null;
   discount_value?: number;
   color?: string;
   colour?: string;
   variant?: string;
+  selected_variants?: Record<string, string>;
   stock?: number;
   [key: string]: any;
 }
@@ -107,8 +115,24 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const addToCart = useCallback((item: Partial<CartItem> & { id: string; name: string; price: number }, quantity: number = 1) => {
     const qtyToAdd = Math.max(1, Number(quantity) || 1);
+    const realProductId = resolveProductIdFromCartItem(item);
+    const cleanedVariants = cleanSelectedVariants(item.selected_variants);
+    const variantSummary =
+      (typeof item.variant === 'string' && item.variant.trim()) ||
+      formatSelectedVariants(cleanedVariants) ||
+      undefined;
+    const lineId = buildCartLineId(realProductId, cleanedVariants);
+
+    const normalizedPayload: Partial<CartItem> & { id: string; product_id: string; name: string; price: number } = {
+      ...item,
+      id: lineId,
+      product_id: realProductId,
+      selected_variants: cleanedVariants || undefined,
+      variant: variantSummary,
+    };
+
     setCart((prevCart) => {
-      const existingIndex = prevCart.findIndex((i) => String(i.id) === String(item.id));
+      const existingIndex = prevCart.findIndex((i) => String(i.id) === String(lineId));
       if (existingIndex > -1) {
         const updated = [...prevCart];
         const existing = updated[existingIndex];
@@ -116,13 +140,13 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
         const newQty = Math.min(currentQty + qtyToAdd, 99);
         updated[existingIndex] = {
           ...existing,
-          ...item,
+          ...normalizedPayload,
           quantity: newQty,
         };
         return updated;
       } else {
         const newItem: CartItem = {
-          ...item,
+          ...normalizedPayload,
           quantity: Math.min(qtyToAdd, 99),
         } as CartItem;
         return [...prevCart, newItem];

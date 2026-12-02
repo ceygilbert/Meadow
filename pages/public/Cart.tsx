@@ -23,6 +23,7 @@ import SidebarCart, { SidebarCartItem } from '../../components/SidebarCart';
 import { useAuth } from '../../lib/AuthContext';
 
 import { useCart, CartItem } from '../../lib/CartContext';
+import { getItemVariantEntries } from '../../lib/variants';
 
 export const Cart: React.FC = () => {
   const navigate = useNavigate();
@@ -65,12 +66,9 @@ export const Cart: React.FC = () => {
   };
 
   const getItemSubtitle = (item: CartItem): string | null => {
-    if (item.colour) return `Colour: ${item.colour}`;
-    if (item.color) return `Colour: ${item.color}`;
-    if (item.variant) return `Variant: ${item.variant}`;
-    if (item.specs && Object.keys(item.specs).length > 0) {
-      const [key, val] = Object.entries(item.specs)[0];
-      return `${key}: ${val}`;
+    const variantEntries = getItemVariantEntries(item);
+    if (variantEntries.length > 0) {
+      return variantEntries.map(([k, v]) => `${k}: ${v}`).join(' • ');
     }
     if (item.brand && item.category) return `${item.brand} • ${item.category}`;
     if (item.category) return item.category;
@@ -282,11 +280,28 @@ export const Cart: React.FC = () => {
                               )}
                             </h3>
 
-                            {subtitle && (
-                              <p className="text-xs text-slate-500 font-medium mt-1 truncate">
-                                {subtitle}
-                              </p>
-                            )}
+                            {(() => {
+                              const variantEntries = getItemVariantEntries(item);
+                              if (variantEntries.length > 0) {
+                                return (
+                                  <div className="flex flex-wrap gap-1.5 mt-1.5">
+                                    {variantEntries.map(([k, v]) => (
+                                      <span
+                                        key={`${k}-${v}`}
+                                        className="inline-flex items-center px-2 py-0.5 rounded-md bg-slate-100 border border-slate-200/80 text-[11px] font-semibold text-slate-700"
+                                      >
+                                        {k}: {v}
+                                      </span>
+                                    ))}
+                                  </div>
+                                );
+                              }
+                              return subtitle ? (
+                                <p className="text-xs text-slate-500 font-medium mt-1 truncate">
+                                  {subtitle}
+                                </p>
+                              ) : null;
+                            })()}
 
                             {/* Mobile-only unit price */}
                             <div className="sm:hidden mt-1.5 flex items-center justify-between">

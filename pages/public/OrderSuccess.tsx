@@ -19,6 +19,7 @@ import {
 import PublicNavbar from '../../components/PublicNavbar';
 import StudioNavbar from '../../components/StudioNavbar';
 import { supabase } from '../../lib/supabase';
+import { getItemVariantEntries } from '../../lib/variants';
 
 interface OrderItem {
   id?: string;
@@ -31,6 +32,9 @@ interface OrderItem {
   image_url?: string;
   category?: string;
   spec?: string;
+  variant?: string;
+  variant_label?: string | null;
+  selected_variants?: Record<string, string> | null;
 }
 
 interface OrderData {
@@ -93,6 +97,8 @@ const OrderSuccess: React.FC = () => {
                     price: Number(oi.unit_price || oi.products?.price || 0),
                     quantity: Number(oi.quantity || 1),
                     image_url: oi.products?.image_url || '',
+                    variant_label: oi.variant_label || null,
+                    selected_variants: oi.selected_variants || null,
                   }))
                 : [],
               created_at: dbOrder.created_at || new Date().toISOString(),
@@ -215,6 +221,7 @@ const OrderSuccess: React.FC = () => {
                     const itemName = item.name || item.title || 'Meadow IT Hardware Product';
                     const qty = item.quantity || item.qty || 1;
                     const price = item.price || 0;
+                    const variantEntries = getItemVariantEntries(item);
                     return (
                       <div key={idx} className="py-4 flex items-center justify-between gap-4">
                         <div className="flex items-center gap-4">
@@ -227,6 +234,18 @@ const OrderSuccess: React.FC = () => {
                           </div>
                           <div>
                             <h3 className="text-sm font-bold text-slate-900 leading-snug">{itemName}</h3>
+                            {variantEntries.length > 0 && (
+                              <div className="flex flex-wrap gap-1.5 my-1">
+                                {variantEntries.map(([k, v]) => (
+                                  <span
+                                    key={`${k}-${v}`}
+                                    className="inline-flex items-center px-2 py-0.5 rounded-md bg-slate-100 border border-slate-200 text-[11px] font-semibold text-slate-700"
+                                  >
+                                    {k}: {v}
+                                  </span>
+                                ))}
+                              </div>
+                            )}
                             <p className="text-xs text-slate-500 font-medium">Qty: {qty} &times; RM {price.toLocaleString('en-US', { minimumFractionDigits: 2 })}</p>
                           </div>
                         </div>

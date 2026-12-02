@@ -92,6 +92,11 @@ function normalizeReadRow(row: Record<string, any>): Record<string, any> {
       normalized.specs = JSON.parse(normalized.specs);
     } catch {}
   }
+  if (normalized.selected_variants && typeof normalized.selected_variants === 'string') {
+    try {
+      normalized.selected_variants = JSON.parse(normalized.selected_variants);
+    } catch {}
+  }
   for (const col of BOOLEAN_COLUMNS) {
     if (col in normalized && normalized[col] !== null && normalized[col] !== undefined) {
       normalized[col] = Boolean(normalized[col]);
@@ -112,6 +117,30 @@ async function ensureAppSettingsTable(): Promise<void> {
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
   `);
   appSettingsTableEnsured = true;
+}
+
+let orderItemVariantsEnsured = false;
+async function ensureOrderItemVariantColumns(): Promise<void> {
+  if (!isMysqlConfigured() || orderItemVariantsEnsured) return;
+  try {
+    const cols = await query<any>('SHOW COLUMNS FROM `order_items`');
+    const colNames = new Set(cols.map((c: any) => String(c.Field)));
+    let altered = false;
+    if (!colNames.has('variant_label')) {
+      await execute('ALTER TABLE `order_items` ADD COLUMN `variant_label` VARCHAR(255) DEFAULT NULL');
+      altered = true;
+    }
+    if (!colNames.has('selected_variants')) {
+      await execute('ALTER TABLE `order_items` ADD COLUMN `selected_variants` TEXT DEFAULT NULL');
+      altered = true;
+    }
+    if (altered) {
+      tableColumnsCache.delete('order_items');
+    }
+  } catch (e: any) {
+    console.warn('[OrderItem Variants Schema Ensure]:', e?.message || e);
+  }
+  orderItemVariantsEnsured = true;
 }
 
 // GET /api/db-status
@@ -267,7 +296,8 @@ apiRouter.post('/db/query', async (req: Request, res: Response) => {
           }
 
           const itemsByOrder = new Map<string, any[]>();
-          for (const oi of orderItems) {
+          for (const rawOi of orderItems) {
+            const oi = normalizeReadRow(rawOi);
             const enriched = selectStr.includes('products')
               ? { ...oi, products: productMap.get(oi.product_id) || null }
               : oi;
@@ -304,6 +334,9 @@ apiRouter.post('/db/query', async (req: Request, res: Response) => {
       return res.json({ data: sanitizedRows, error: null });
     }
 
+    if (table === 'order_items') {
+      await ensureOrderItemVariantColumns();
+    }
     const allowedCols = await getTableColumns(table);
 
     // --- 2. INSERT ---
@@ -520,6 +553,7 @@ apiRouter.post('/orders', async (req: Request, res: Response) => {
     return res.status(503).json({ error: 'MySQL not configured' });
   }
 
+  await ensureOrderItemVariantColumns();
   const conn = await pool.getConnection();
   try {
     await conn.beginTransaction();
@@ -567,10 +601,27 @@ apiRouter.post('/orders', async (req: Request, res: Response) => {
 
         const qty = Math.max(1, Number(item.quantity || 1));
         const itemId = uuidv4();
+        let variantLabel: string | null = null;
+        if (typeof item.variant_label === 'string' && item.variant_label.trim()) {
+          variantLabel = item.variant_label.trim().slice(0, 255);
+        } else if (typeof item.variant === 'string' && item.variant.trim()) {
+          variantLabel = item.variant.trim().slice(0, 255);
+        }
+        let selectedVariantsJson: string | null = null;
+        if (item.selected_variants && typeof item.selected_variants === 'object' && !Array.isArray(item.selected_variants)) {
+          const entries = Object.entries(item.selected_variants).filter(([k, v]) => String(k).trim() && String(v ?? '').trim());
+          if (entries.length > 0) {
+            selectedVariantsJson = JSON.stringify(Object.fromEntries(entries));
+            if (!variantLabel) {
+              variantLabel = entries.map(([k, v]) => `${String(k).trim()}: ${String(v).trim()}`).join(' | ').slice(0, 255);
+            }
+          }
+        }
+
         await conn.execute(
-          `INSERT INTO order_items (id, order_id, product_id, quantity, unit_price, created_at)
-           VALUES (?, ?, ?, ?, ?, NOW())`,
-          [itemId, orderId, item.product_id, qty, Number(item.unit_price || 0)]
+          `INSERT INTO order_items (id, order_id, product_id, quantity, unit_price, variant_label, selected_variants, created_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, NOW())`,
+          [itemId, orderId, item.product_id, qty, Number(item.unit_price || 0), variantLabel, selectedVariantsJson]
         );
 
         // Deduct stock

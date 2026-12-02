@@ -32,6 +32,16 @@ export interface Brand {
   on_list?: boolean;
 }
 
+export interface ProductVariantOption {
+  label: string;
+  price_delta?: number;
+}
+
+export interface ProductVariantGroup {
+  name: string;
+  options: ProductVariantOption[];
+}
+
 export interface Product {
   id: string;
   name: string;
@@ -51,7 +61,8 @@ export interface Product {
   ddr_type?: 'DDR4' | 'DDR5' | '';
   status?: 'published' | 'unpublished';
   is_published?: boolean;
-  specs: Record<string, string>;
+  specs: Record<string, any>;
+  variants?: ProductVariantGroup[];
   is_custom_build: boolean;
   is_customised: boolean;
   is_featured: boolean;
@@ -101,6 +112,8 @@ export interface OrderItem {
   product_id: string;
   quantity: number;
   unit_price: number;
+  variant_label?: string | null;
+  selected_variants?: Record<string, string> | null;
   products?: Product;
 }
 

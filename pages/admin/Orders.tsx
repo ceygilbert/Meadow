@@ -21,6 +21,7 @@ import {
 } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import { Order } from '../../types';
+import { getItemVariantEntries } from '../../lib/variants';
 
 const Orders: React.FC = () => {
   const [orders, setOrders] = useState<Order[]>([]);
@@ -234,20 +235,35 @@ const Orders: React.FC = () => {
                     <PackageCheck size={14} /> Purchased Items
                   </h4>
                   <div className="space-y-4">
-                    {selectedOrder.order_items?.map((item) => (
-                      <div key={item.id} className="flex items-center gap-4 bg-white p-4 rounded-2xl border border-slate-100">
-                        <div className="w-12 h-12 rounded-xl bg-slate-50 overflow-hidden shrink-0 border border-slate-100">
-                          {item.products?.image_url && <img src={item.products.image_url} className="w-full h-full object-cover" />}
+                    {selectedOrder.order_items?.map((item) => {
+                      const variantEntries = getItemVariantEntries(item);
+                      return (
+                        <div key={item.id} className="flex items-center gap-4 bg-white p-4 rounded-2xl border border-slate-100">
+                          <div className="w-12 h-12 rounded-xl bg-slate-50 overflow-hidden shrink-0 border border-slate-100">
+                            {item.products?.image_url && <img src={item.products.image_url} className="w-full h-full object-cover" />}
+                          </div>
+                          <div className="flex-1 min-w-0">
+                            <p className="font-bold text-slate-900 truncate">{item.products?.name || 'Unknown Product'}</p>
+                            {variantEntries.length > 0 && (
+                              <div className="flex flex-wrap gap-1.5 my-1">
+                                {variantEntries.map(([k, v]) => (
+                                  <span
+                                    key={`${k}-${v}`}
+                                    className="inline-flex items-center px-2 py-0.5 rounded-md bg-slate-100 border border-slate-200 text-[10px] font-bold text-slate-700"
+                                  >
+                                    {k}: {v}
+                                  </span>
+                                ))}
+                              </div>
+                            )}
+                            <p className="text-[10px] text-slate-400 font-black uppercase tracking-widest">RM{item.unit_price.toLocaleString()} x {item.quantity}</p>
+                          </div>
+                          <div className="text-right">
+                            <p className="font-black text-slate-900">RM{(item.unit_price * item.quantity).toLocaleString()}</p>
+                          </div>
                         </div>
-                        <div className="flex-1 min-w-0">
-                          <p className="font-bold text-slate-900 truncate">{item.products?.name || 'Unknown Product'}</p>
-                          <p className="text-[10px] text-slate-400 font-black uppercase tracking-widest">RM{item.unit_price.toLocaleString()} x {item.quantity}</p>
-                        </div>
-                        <div className="text-right">
-                          <p className="font-black text-slate-900">RM{(item.unit_price * item.quantity).toLocaleString()}</p>
-                        </div>
-                      </div>
-                    ))}
+                      );
+                    })}
                   </div>
                   <div className="mt-8 pt-6 border-t border-slate-200 flex justify-between items-center">
                     <span className="text-sm font-bold text-slate-500 uppercase tracking-widest">Order Total</span>

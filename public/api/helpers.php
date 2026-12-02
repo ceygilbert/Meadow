@@ -178,6 +178,12 @@ function normalizeReadRow(array $row, string $table = ''): array
             $normalized['specs'] = $decodedSpecs;
         }
     }
+    if (isset($normalized['selected_variants']) && is_string($normalized['selected_variants']) && trim($normalized['selected_variants']) !== '') {
+        $decodedVariants = json_decode($normalized['selected_variants'], true);
+        if (json_last_error() === JSON_ERROR_NONE && is_array($decodedVariants)) {
+            $normalized['selected_variants'] = $decodedVariants;
+        }
+    }
     foreach (BOOLEAN_COLUMNS as $col) {
         if (array_key_exists($col, $normalized) && $normalized[$col] !== null) {
             $normalized[$col] = (bool)$normalized[$col];
@@ -210,6 +216,29 @@ function ensureAppSettingsTable(PDO $pdo): void
             PRIMARY KEY (`setting_key`)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
     ");
+    $ensured = true;
+}
+
+function ensureOrderItemVariantColumns(PDO $pdo): void
+{
+    static $ensured = false;
+    if ($ensured) {
+        return;
+    }
+    try {
+        $stmt = $pdo->query("SHOW COLUMNS FROM `order_items`");
+        $cols = [];
+        foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $row) {
+            $cols[(string)$row['Field']] = true;
+        }
+        if (!isset($cols['variant_label'])) {
+            $pdo->exec("ALTER TABLE `order_items` ADD COLUMN `variant_label` VARCHAR(255) DEFAULT NULL");
+        }
+        if (!isset($cols['selected_variants'])) {
+            $pdo->exec("ALTER TABLE `order_items` ADD COLUMN `selected_variants` TEXT DEFAULT NULL");
+        }
+    } catch (Throwable $ignore) {
+    }
     $ensured = true;
 }
 

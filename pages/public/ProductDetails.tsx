@@ -47,6 +47,12 @@ import SidebarCart from '../../components/SidebarCart';
 import { useCart } from '../../lib/CartContext';
 import { useWishlist } from '../../lib/WishlistContext';
 import { Product, Brand, Category, Profile, isProductPublished } from '../../types';
+import {
+  buildCartLineId,
+  calculateVariantPriceDelta,
+  formatSelectedVariants,
+  getProductVariants,
+} from '../../lib/variants';
 
 interface CartItem extends Product {
   quantity: number;
@@ -68,7 +74,7 @@ const ProductDetails: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
   const [quantity, setQuantity] = useState(1);
   const [isAdded, setIsAdded] = useState(false);
-  const [selectedColor, setSelectedColor] = useState('');
+  const [selectedVariants, setSelectedVariants] = useState<Record<string, string>>({});
   const [viewingCount, setViewingCount] = useState(() => Math.floor(Math.random() * 21) + 12);
   const [activeDetailTab, setActiveDetailTab] = useState<'product' | 'warranty'>('product');
   const [activeImage, setActiveImage] = useState<string>('');
@@ -101,24 +107,34 @@ const ProductDetails: React.FC = () => {
     }
   }, [productImages, product?.image_url]);
 
-  const availableColors = useMemo(() => {
-    if (!product) return [];
-    const pAny = product as any;
-    if (Array.isArray(pAny.colors) && pAny.colors.length > 0) return pAny.colors;
-    const colorSpec = product.specs?.Color || product.specs?.color || product.specs?.Colors || product.specs?.colors;
-    if (colorSpec && typeof colorSpec === 'string' && colorSpec.trim()) {
-      return colorSpec.split(',').map((c: string) => c.trim()).filter(Boolean);
-    }
-    return [];
-  }, [product]);
+  const productVariants = useMemo(() => getProductVariants(product), [product]);
 
   useEffect(() => {
-    if (availableColors.length > 0) {
-      setSelectedColor(availableColors[0]);
+    if (productVariants.length > 0) {
+      const defaults: Record<string, string> = {};
+      productVariants.forEach((grp) => {
+        if (grp.options.length > 0) {
+          defaults[grp.name] = grp.options[0].label;
+        }
+      });
+      setSelectedVariants(defaults);
     } else {
-      setSelectedColor('');
+      setSelectedVariants({});
     }
-  }, [availableColors]);
+  }, [productVariants]);
+
+  const variantPriceDelta = useMemo(
+    () => calculateVariantPriceDelta(productVariants, selectedVariants),
+    [productVariants, selectedVariants]
+  );
+
+  const selectedColorVariant = useMemo(() => {
+    const colorEntry = Object.entries(selectedVariants).find(([k]) => {
+      const lower = k.trim().toLowerCase();
+      return lower === 'color' || lower === 'colour';
+    });
+    return colorEntry ? colorEntry[1] : '';
+  }, [selectedVariants]);
 
   useEffect(() => {
     setViewingCount(Math.floor(Math.random() * 21) + 12);
@@ -147,34 +163,56 @@ const ProductDetails: React.FC = () => {
     return isCatMatch || isNameMatch;
   }, [product, category, subcategory]);
 
-  const getSpec = (keys: string[], fallback: string) => {
-    if (!product?.specs) return fallback;
-    for (const k of keys) {
-      if (product.specs[k] && typeof product.specs[k] === 'string' && product.specs[k].trim()) {
-        return product.specs[k];
+  const parsedSpecs = useMemo(() => {
+    if (!product?.specs) return null;
+    if (typeof product.specs === 'string') {
+      try {
+        const parsed = JSON.parse(product.specs);
+        return parsed && typeof parsed === 'object' ? parsed : null;
+      } catch {
+        return null;
       }
     }
-    return fallback;
+    return typeof product.specs === 'object' ? product.specs : null;
+  }, [product?.specs]);
+
+  const getSpec = (keys: string[]): string | null => {
+    if (!parsedSpecs) return null;
+    for (const k of keys) {
+      const raw = parsedSpecs[k];
+      if (raw !== null && raw !== undefined) {
+        const trimmed = String(raw).trim();
+        if (trimmed.length > 0) {
+          return trimmed;
+        }
+      }
+    }
+    return null;
   };
 
-  const sysProcessor = getSpec(['Processor', 'processor', 'CPU', 'cpu'], 'AMD Ryzen™ 5 7535HS Processor');
-  const sysGraphics = getSpec(['Graphics', 'graphics', 'GPU', 'gpu'], 'AMD Radeon™ 660M');
-  const sysDisplay = getSpec(['Display', 'display', 'Screen', 'screen'], 'Non-touch screen, 15.6-inch, FHD (1920 × 1080) 16:9, Wide view, Anti-glare display, LED Backlit, 300nits, NTSC: 45%, Screen-to-body ratio:87 %');
-  const sysMemory = getSpec(['Memory', 'memory', 'RAM', 'ram'], product?.ddr_type ? `16GB ${product.ddr_type} SO-DIMM, Memory Max Up to:64GB` : '16GB DDR5 SO-DIMM, Memory Max Up to:64GB');
-  const sysStorage = getSpec(['Storage', 'storage', 'SSD', 'ssd'], '512GB M.2 2280 NVMe™ PCIe® 4.0 SSD');
-  const sysSecurity = getSpec(['Security', 'security'], 'N/A');
+  const sysProcessor = getSpec(['Processor', 'processor', 'CPU', 'cpu']);
+  const sysGraphics = getSpec(['Graphics', 'graphics', 'GPU', 'gpu']);
+  const sysDisplay = getSpec(['Display', 'display', 'Screen', 'screen']);
+  const sysMemory = getSpec(['Memory', 'memory', 'RAM', 'ram']);
+  const sysStorage = getSpec(['Storage', 'storage', 'SSD', 'ssd']);
+  const sysSecurity = getSpec(['Security', 'security']);
 
-  const addOS = getSpec(['Operating System', 'OS', 'os'], 'Windows 11 Home');
-  const addColor = selectedColor || getSpec(['Color', 'color'], 'Misty Grey');
-  const addSoftware = getSpec(['Included Software', 'Software', 'software'], 'Microsoft Office Home 2024 +Microsoft 365 Basic');
-  const addIncluded = getSpec(['Whats Included', "What's Included?", 'Included', 'included'], 'Backpack');
+  const addOS = getSpec(['Operating System', 'OS', 'os']);
+  const addColor = (selectedColorVariant && selectedColorVariant.trim()) || getSpec(['Color', 'color']);
+  const addSoftware = getSpec(['Included Software', 'Software', 'software']);
+  const addIncluded = getSpec(['Included Items', 'Whats Included', "What's Included?", 'Included', 'included']);
 
-  const featWeight = getSpec(['Total Weight', 'Weight', 'weight'], '1.60 kg');
-  const featBattery = getSpec(['Battery & Charging', 'Battery', 'battery'], '50WHrs, 3S1P, 3-cell Li-ion, Long life rechargeable lithium polymer battery');
-  const featPorts = getSpec(['Ports & Slots', 'Ports', 'ports'], '2x USB 3.2 Gen 2 Type-C support display / power delivery 2x USB 3.2 Gen 1 Type-A\n1x RJ45 Gigabit Ethernet 1x 3.5mm Combo Audio Jack\n1x HDMI 1.4\nup to 3840×2160p/30Hz');
-  const featCamera = getSpec(['Web Camera', 'Camera', 'camera', 'Webcam'], '720p HD camera, With privacy shutter');
-  const featKeyboard = getSpec(['Keyboard', 'keyboard'], 'Backlit Chiclet Keyboard with Num-key\n1.35mm Key-travel\nSpill-resistant Keyboard\nTouchpad');
-  const featWireless = getSpec(['Wireless Connectivity', 'Wireless', 'wireless'], 'Wi-Fi 6 (802.11ax) + Bluetooth 5.2');
+  const featWeight = getSpec(['Total Weight', 'Weight', 'weight']);
+  const featBattery = getSpec(['Battery & Charging', 'Battery', 'battery']);
+  const featPorts = getSpec(['Ports & Slots', 'Ports', 'ports']);
+  const featCamera = getSpec(['Web Camera', 'Camera', 'camera', 'Webcam']);
+  const featKeyboard = getSpec(['Keyboard', 'keyboard']);
+  const featWireless = getSpec(['Wireless Connectivity', 'Wireless', 'wireless']);
+
+  const hasSystemSpecs = Boolean(sysProcessor || sysGraphics || sysDisplay || sysMemory || sysStorage || sysSecurity);
+  const hasAdditionalInfo = Boolean(addOS || addColor || addSoftware || addIncluded);
+  const hasFeatureSpecs = Boolean(featWeight || featBattery || featPorts || featCamera || featKeyboard || featWireless);
+  const hasAnySpecs = hasSystemSpecs || hasAdditionalInfo || hasFeatureSpecs;
 
   // Shared UI States (Synced with Home)
   const {
@@ -437,11 +475,35 @@ const ProductDetails: React.FC = () => {
     return price;
   };
 
+  const buildCartPayload = () => {
+    if (!product) return null;
+    const hasVariants = productVariants.length > 0 && Object.keys(selectedVariants).length > 0;
+    const adjustedBasePrice = Math.max(0, Number(product.price || 0) + variantPriceDelta);
+    const variantSummary = hasVariants ? formatSelectedVariants(selectedVariants) : undefined;
+    return {
+      ...product,
+      id: buildCartLineId(product.id, hasVariants ? selectedVariants : null),
+      product_id: product.id,
+      price: adjustedBasePrice,
+      selected_variants: hasVariants ? { ...selectedVariants } : undefined,
+      variant: variantSummary,
+      color: selectedColorVariant || undefined,
+    };
+  };
+
   const addToCart = () => {
-    if (!product) return;
-    addProductToCart(product, quantity);
+    const payload = buildCartPayload();
+    if (!payload) return;
+    addProductToCart(payload, quantity);
     setIsAdded(true);
     setTimeout(() => setIsAdded(false), 2000);
+  };
+
+  const handleBuyNow = () => {
+    const payload = buildCartPayload();
+    if (!payload) return;
+    addProductToCart(payload, quantity);
+    navigate('/checkout-light');
   };
 
   if (loading) {
@@ -465,7 +527,8 @@ const ProductDetails: React.FC = () => {
     );
   }
 
-  const finalPrice = calculateDiscountedPrice(product.price, product.discount_type, product.discount_value);
+  const effectiveBasePrice = Math.max(0, Number(product.price || 0) + variantPriceDelta);
+  const finalPrice = calculateDiscountedPrice(effectiveBasePrice, product.discount_type, product.discount_value);
 
   return (
     <div className="min-h-screen bg-white text-slate-900 font-sans selection:bg-red-100 selection:text-red-900 overflow-x-hidden">
@@ -556,7 +619,7 @@ const ProductDetails: React.FC = () => {
                 <div className="flex items-baseline gap-4 pt-1">
                    <span className="text-2xl lg:text-3xl font-black text-slate-900 tracking-tight">RM{finalPrice.toLocaleString(undefined, { minimumFractionDigits: 2 })}</span>
                    {product.discount_type !== 'none' && (
-                     <span className="text-lg font-bold text-slate-300 line-through">RM{product.price.toLocaleString()}</span>
+                     <span className="text-lg font-bold text-slate-300 line-through">RM{effectiveBasePrice.toLocaleString(undefined, { minimumFractionDigits: 2 })}</span>
                    )}
                 </div>
              </div>
@@ -576,25 +639,56 @@ const ProductDetails: React.FC = () => {
                 <span className="text-sm font-semibold text-slate-700 ml-1">No reviews</span>
              </div>
 
-             {/* Color options - only shown if product has color variants */}
-             {availableColors.length > 0 && (
-                <div className="space-y-2.5 pt-2">
-                   <label className="text-sm font-bold text-slate-900 block">Color:</label>
-                   <div className="flex items-center gap-3">
-                      {availableColors.map((color: string) => (
-                         <button
-                           key={color}
-                           onClick={() => setSelectedColor(color)}
-                           className={`px-6 py-2.5 rounded-xl font-bold text-sm transition-all border-2 ${
-                             selectedColor === color 
-                               ? 'border-slate-900 bg-white text-slate-900 shadow-sm' 
-                               : 'border-slate-200/80 bg-white text-slate-600 hover:border-slate-400'
-                           }`}
-                         >
-                            {color}
-                         </button>
-                      ))}
-                   </div>
+             {/* Flexible Variant Selectors - only shown if product has variants configured */}
+             {productVariants.length > 0 && (
+                <div className="space-y-4 pt-2">
+                   {productVariants.map((group) => {
+                      const activeChoice = selectedVariants[group.name] || '';
+                      return (
+                         <div key={group.name} className="space-y-2.5">
+                            <label className="text-sm font-bold text-slate-900 flex items-center gap-2">
+                               <span>{group.name}:</span>
+                               {activeChoice && (
+                                  <span className="text-xs font-semibold text-slate-500">{activeChoice}</span>
+                               )}
+                            </label>
+                            <div className="flex flex-wrap items-center gap-2.5">
+                               {group.options.map((opt) => {
+                                  const isSelected = activeChoice === opt.label;
+                                  const hasDelta = opt.price_delta !== undefined && opt.price_delta !== 0;
+                                  return (
+                                     <button
+                                        key={opt.label}
+                                        type="button"
+                                        onClick={() =>
+                                           setSelectedVariants((prev) => ({
+                                              ...prev,
+                                              [group.name]: opt.label,
+                                           }))
+                                        }
+                                        className={`px-5 py-2.5 rounded-xl font-bold text-sm transition-all border-2 cursor-pointer flex items-center gap-1.5 ${
+                                           isSelected
+                                              ? 'border-slate-900 bg-slate-900 text-white shadow-sm'
+                                              : 'border-slate-200/80 bg-white text-slate-700 hover:border-slate-400'
+                                        }`}
+                                     >
+                                        <span>{opt.label}</span>
+                                        {hasDelta && (
+                                           <span
+                                              className={`text-[11px] font-semibold ${
+                                                 isSelected ? 'text-slate-300' : 'text-slate-400'
+                                              }`}
+                                           >
+                                              ({opt.price_delta! > 0 ? `+RM${opt.price_delta}` : `-RM${Math.abs(opt.price_delta!)}`})
+                                           </span>
+                                        )}
+                                     </button>
+                                  );
+                               })}
+                            </div>
+                         </div>
+                      );
+                   })}
                 </div>
              )}
 
@@ -629,12 +723,9 @@ const ProductDetails: React.FC = () => {
                 </div>
                 
                 <button 
-                  onClick={() => {
-                    if (!product) return;
-                    addProductToCart(product, quantity);
-                    navigate('/checkout-light');
-                  }}
-                  className="w-full py-3.5 px-6 bg-slate-300 text-slate-800 rounded-xl font-black text-xs uppercase tracking-widest hover:bg-slate-900 hover:text-white transition-all shadow-sm active:scale-[0.98]"
+                  onClick={handleBuyNow}
+                  disabled={product.stock <= 0}
+                  className="w-full py-3.5 px-6 bg-slate-300 text-slate-800 rounded-xl font-black text-xs uppercase tracking-widest hover:bg-slate-900 hover:text-white transition-all shadow-sm active:scale-[0.98] disabled:opacity-50"
                 >
                   BUY IT NOW
                 </button>
@@ -924,7 +1015,7 @@ const ProductDetails: React.FC = () => {
       </section>
 
       {/* System Specification & Feature Specification Section (For Laptops & Desktops) */}
-      {isDesktopOrLaptop && (
+      {isDesktopOrLaptop && hasAnySpecs && (
         <section className="bg-[#F6F7FA] py-14 md:py-24 border-y border-slate-200/80 font-sans relative overflow-hidden">
           {/* Subtle background red gradient glow */}
           <div className="absolute top-0 right-1/4 w-96 h-96 bg-red-500/5 rounded-full blur-3xl pointer-events-none"></div>
@@ -934,179 +1025,221 @@ const ProductDetails: React.FC = () => {
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
               
               {/* Left Column: System Spec + Additional Information */}
-              <div className="lg:col-span-8 flex flex-col gap-6">
-                
-                {/* System Specification Header Box */}
-                <div className="bg-white rounded-2xl p-6 md:p-8 shadow-sm border border-slate-200/80 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                  <div>
-                    <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-red-50 text-red-600 text-[11px] font-black uppercase tracking-widest mb-2 border border-red-100">
-                      <Cpu size={14} className="text-red-600" />
-                      Hardware Architecture
-                    </div>
-                    <h2 className="text-xl md:text-3xl font-normal text-slate-900 tracking-tight flex items-center gap-3">
-                      <span className="w-2.5 h-6 md:h-8 bg-red-600 rounded-full inline-block shrink-0"></span>
-                      System Specification
-                    </h2>
-                  </div>
-                  <span className="text-xs font-bold uppercase tracking-wider text-slate-400 bg-slate-100 px-3 py-1.5 rounded-lg shrink-0 self-start sm:self-center">
-                    Verified Specs
-                  </span>
-                </div>
-
-                {/* 6 Grid Cards */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-5">
+              {(hasSystemSpecs || hasAdditionalInfo) && (
+                <div className={`${hasFeatureSpecs ? 'lg:col-span-8' : 'lg:col-span-12'} flex flex-col gap-6`}>
                   
-                  {/* Processor */}
-                  <div className="bg-white rounded-2xl p-6 shadow-sm border border-slate-200/70 hover:border-red-500/40 hover:shadow-xl transition-all duration-300 group hover:-translate-y-1 relative overflow-hidden flex flex-col justify-between">
-                    <div className="absolute top-0 left-0 right-0 h-1 bg-red-600 opacity-0 group-hover:opacity-100 transition-opacity"></div>
-                    <div>
-                      <div className="flex items-center gap-3 mb-4">
-                        <div className="w-11 h-11 rounded-xl bg-red-50 text-red-600 flex items-center justify-center group-hover:bg-red-600 group-hover:text-white transition-colors duration-300 shrink-0">
-                          <Cpu size={22} />
+                  {hasSystemSpecs && (
+                    <>
+                      {/* System Specification Header Box */}
+                      <div className="bg-white rounded-2xl p-6 md:p-8 shadow-sm border border-slate-200/80 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                        <div>
+                          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-red-50 text-red-600 text-[11px] font-black uppercase tracking-widest mb-2 border border-red-100">
+                            <Cpu size={14} className="text-red-600" />
+                            Hardware Architecture
+                          </div>
+                          <h2 className="text-xl md:text-3xl font-normal text-slate-900 tracking-tight flex items-center gap-3">
+                            <span className="w-2.5 h-6 md:h-8 bg-red-600 rounded-full inline-block shrink-0"></span>
+                            System Specification
+                          </h2>
                         </div>
-                        <span className="text-red-600 font-normal text-lg md:text-2xl tracking-tight">Processor</span>
+                        <span className="text-xs font-bold uppercase tracking-wider text-slate-400 bg-slate-100 px-3 py-1.5 rounded-lg shrink-0 self-start sm:self-center">
+                          Verified Specs
+                        </span>
                       </div>
-                      <p className="text-slate-900 font-bold text-sm md:text-base leading-snug">{sysProcessor}</p>
-                    </div>
-                  </div>
 
-                  {/* Graphics */}
-                  <div className="bg-white rounded-2xl p-6 shadow-sm border border-slate-200/70 hover:border-red-500/40 hover:shadow-xl transition-all duration-300 group hover:-translate-y-1 relative overflow-hidden flex flex-col justify-between">
-                    <div className="absolute top-0 left-0 right-0 h-1 bg-red-600 opacity-0 group-hover:opacity-100 transition-opacity"></div>
-                    <div>
-                      <div className="flex items-center gap-3 mb-4">
-                        <div className="w-11 h-11 rounded-xl bg-red-50 text-red-600 flex items-center justify-center group-hover:bg-red-600 group-hover:text-white transition-colors duration-300 shrink-0">
-                          <Monitor size={22} />
-                        </div>
-                        <span className="text-red-600 font-normal text-lg md:text-2xl tracking-tight">Graphics</span>
-                      </div>
-                      <p className="text-slate-900 font-bold text-sm md:text-base leading-snug">{sysGraphics}</p>
-                    </div>
-                  </div>
+                      {/* Grid Cards (only render non-empty specs) */}
+                      <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-5">
+                        
+                        {/* Processor */}
+                        {sysProcessor && (
+                          <div className="bg-white rounded-2xl p-6 shadow-sm border border-slate-200/70 hover:border-red-500/40 hover:shadow-xl transition-all duration-300 group hover:-translate-y-1 relative overflow-hidden flex flex-col justify-between">
+                            <div className="absolute top-0 left-0 right-0 h-1 bg-red-600 opacity-0 group-hover:opacity-100 transition-opacity"></div>
+                            <div>
+                              <div className="flex items-center gap-3 mb-4">
+                                <div className="w-11 h-11 rounded-xl bg-red-50 text-red-600 flex items-center justify-center group-hover:bg-red-600 group-hover:text-white transition-colors duration-300 shrink-0">
+                                  <Cpu size={22} />
+                                </div>
+                                <span className="text-red-600 font-normal text-lg md:text-2xl tracking-tight">Processor</span>
+                              </div>
+                              <p className="text-slate-900 font-bold text-sm md:text-base leading-snug">{sysProcessor}</p>
+                            </div>
+                          </div>
+                        )}
 
-                  {/* Display */}
-                  <div className="bg-white rounded-2xl p-6 shadow-sm border border-slate-200/70 hover:border-red-500/40 hover:shadow-xl transition-all duration-300 group hover:-translate-y-1 relative overflow-hidden flex flex-col justify-between">
-                    <div className="absolute top-0 left-0 right-0 h-1 bg-red-600 opacity-0 group-hover:opacity-100 transition-opacity"></div>
-                    <div>
-                      <div className="flex items-center gap-3 mb-4">
-                        <div className="w-11 h-11 rounded-xl bg-red-50 text-red-600 flex items-center justify-center group-hover:bg-red-600 group-hover:text-white transition-colors duration-300 shrink-0">
-                          <Maximize size={22} />
-                        </div>
-                        <span className="text-red-600 font-normal text-lg md:text-2xl tracking-tight">Display</span>
-                      </div>
-                      <p className="text-slate-900 font-bold text-xs md:text-sm leading-relaxed">{sysDisplay}</p>
-                    </div>
-                  </div>
+                        {/* Graphics */}
+                        {sysGraphics && (
+                          <div className="bg-white rounded-2xl p-6 shadow-sm border border-slate-200/70 hover:border-red-500/40 hover:shadow-xl transition-all duration-300 group hover:-translate-y-1 relative overflow-hidden flex flex-col justify-between">
+                            <div className="absolute top-0 left-0 right-0 h-1 bg-red-600 opacity-0 group-hover:opacity-100 transition-opacity"></div>
+                            <div>
+                              <div className="flex items-center gap-3 mb-4">
+                                <div className="w-11 h-11 rounded-xl bg-red-50 text-red-600 flex items-center justify-center group-hover:bg-red-600 group-hover:text-white transition-colors duration-300 shrink-0">
+                                  <Monitor size={22} />
+                                </div>
+                                <span className="text-red-600 font-normal text-lg md:text-2xl tracking-tight">Graphics</span>
+                              </div>
+                              <p className="text-slate-900 font-bold text-sm md:text-base leading-snug">{sysGraphics}</p>
+                            </div>
+                          </div>
+                        )}
 
-                  {/* Memory */}
-                  <div className="bg-white rounded-2xl p-6 shadow-sm border border-slate-200/70 hover:border-red-500/40 hover:shadow-xl transition-all duration-300 group hover:-translate-y-1 relative overflow-hidden flex flex-col justify-between">
-                    <div className="absolute top-0 left-0 right-0 h-1 bg-red-600 opacity-0 group-hover:opacity-100 transition-opacity"></div>
-                    <div>
-                      <div className="flex items-center gap-3 mb-4">
-                        <div className="w-11 h-11 rounded-xl bg-red-50 text-red-600 flex items-center justify-center group-hover:bg-red-600 group-hover:text-white transition-colors duration-300 shrink-0">
-                          <HardDrive size={22} />
-                        </div>
-                        <span className="text-red-600 font-normal text-lg md:text-2xl tracking-tight">Memory</span>
-                      </div>
-                      <p className="text-slate-900 font-bold text-sm md:text-base leading-snug">{sysMemory}</p>
-                    </div>
-                  </div>
+                        {/* Display */}
+                        {sysDisplay && (
+                          <div className="bg-white rounded-2xl p-6 shadow-sm border border-slate-200/70 hover:border-red-500/40 hover:shadow-xl transition-all duration-300 group hover:-translate-y-1 relative overflow-hidden flex flex-col justify-between">
+                            <div className="absolute top-0 left-0 right-0 h-1 bg-red-600 opacity-0 group-hover:opacity-100 transition-opacity"></div>
+                            <div>
+                              <div className="flex items-center gap-3 mb-4">
+                                <div className="w-11 h-11 rounded-xl bg-red-50 text-red-600 flex items-center justify-center group-hover:bg-red-600 group-hover:text-white transition-colors duration-300 shrink-0">
+                                  <Maximize size={22} />
+                                </div>
+                                <span className="text-red-600 font-normal text-lg md:text-2xl tracking-tight">Display</span>
+                              </div>
+                              <p className="text-slate-900 font-bold text-xs md:text-sm leading-relaxed">{sysDisplay}</p>
+                            </div>
+                          </div>
+                        )}
 
-                  {/* Storage */}
-                  <div className="bg-white rounded-2xl p-6 shadow-sm border border-slate-200/70 hover:border-red-500/40 hover:shadow-xl transition-all duration-300 group hover:-translate-y-1 relative overflow-hidden flex flex-col justify-between">
-                    <div className="absolute top-0 left-0 right-0 h-1 bg-red-600 opacity-0 group-hover:opacity-100 transition-opacity"></div>
-                    <div>
-                      <div className="flex items-center gap-3 mb-4">
-                        <div className="w-11 h-11 rounded-xl bg-red-50 text-red-600 flex items-center justify-center group-hover:bg-red-600 group-hover:text-white transition-colors duration-300 shrink-0">
-                          <Database size={22} />
-                        </div>
-                        <span className="text-red-600 font-normal text-lg md:text-2xl tracking-tight">Storage</span>
-                      </div>
-                      <p className="text-slate-900 font-bold text-sm md:text-base leading-snug">{sysStorage}</p>
-                    </div>
-                  </div>
+                        {/* Memory */}
+                        {sysMemory && (
+                          <div className="bg-white rounded-2xl p-6 shadow-sm border border-slate-200/70 hover:border-red-500/40 hover:shadow-xl transition-all duration-300 group hover:-translate-y-1 relative overflow-hidden flex flex-col justify-between">
+                            <div className="absolute top-0 left-0 right-0 h-1 bg-red-600 opacity-0 group-hover:opacity-100 transition-opacity"></div>
+                            <div>
+                              <div className="flex items-center gap-3 mb-4">
+                                <div className="w-11 h-11 rounded-xl bg-red-50 text-red-600 flex items-center justify-center group-hover:bg-red-600 group-hover:text-white transition-colors duration-300 shrink-0">
+                                  <HardDrive size={22} />
+                                </div>
+                                <span className="text-red-600 font-normal text-lg md:text-2xl tracking-tight">Memory</span>
+                              </div>
+                              <p className="text-slate-900 font-bold text-sm md:text-base leading-snug">{sysMemory}</p>
+                            </div>
+                          </div>
+                        )}
 
-                  {/* Security */}
-                  <div className="bg-white rounded-2xl p-6 shadow-sm border border-slate-200/70 hover:border-red-500/40 hover:shadow-xl transition-all duration-300 group hover:-translate-y-1 relative overflow-hidden flex flex-col justify-between">
-                    <div className="absolute top-0 left-0 right-0 h-1 bg-red-600 opacity-0 group-hover:opacity-100 transition-opacity"></div>
-                    <div>
-                      <div className="flex items-center gap-3 mb-4">
-                        <div className="w-11 h-11 rounded-xl bg-red-50 text-red-600 flex items-center justify-center group-hover:bg-red-600 group-hover:text-white transition-colors duration-300 shrink-0">
-                          <Shield size={22} />
-                        </div>
-                        <span className="text-red-600 font-normal text-lg md:text-2xl tracking-tight">Security</span>
+                        {/* Storage */}
+                        {sysStorage && (
+                          <div className="bg-white rounded-2xl p-6 shadow-sm border border-slate-200/70 hover:border-red-500/40 hover:shadow-xl transition-all duration-300 group hover:-translate-y-1 relative overflow-hidden flex flex-col justify-between">
+                            <div className="absolute top-0 left-0 right-0 h-1 bg-red-600 opacity-0 group-hover:opacity-100 transition-opacity"></div>
+                            <div>
+                              <div className="flex items-center gap-3 mb-4">
+                                <div className="w-11 h-11 rounded-xl bg-red-50 text-red-600 flex items-center justify-center group-hover:bg-red-600 group-hover:text-white transition-colors duration-300 shrink-0">
+                                  <Database size={22} />
+                                </div>
+                                <span className="text-red-600 font-normal text-lg md:text-2xl tracking-tight">Storage</span>
+                              </div>
+                              <p className="text-slate-900 font-bold text-sm md:text-base leading-snug">{sysStorage}</p>
+                            </div>
+                          </div>
+                        )}
+
+                        {/* Security */}
+                        {sysSecurity && (
+                          <div className="bg-white rounded-2xl p-6 shadow-sm border border-slate-200/70 hover:border-red-500/40 hover:shadow-xl transition-all duration-300 group hover:-translate-y-1 relative overflow-hidden flex flex-col justify-between">
+                            <div className="absolute top-0 left-0 right-0 h-1 bg-red-600 opacity-0 group-hover:opacity-100 transition-opacity"></div>
+                            <div>
+                              <div className="flex items-center gap-3 mb-4">
+                                <div className="w-11 h-11 rounded-xl bg-red-50 text-red-600 flex items-center justify-center group-hover:bg-red-600 group-hover:text-white transition-colors duration-300 shrink-0">
+                                  <Shield size={22} />
+                                </div>
+                                <span className="text-red-600 font-normal text-lg md:text-2xl tracking-tight">Security</span>
+                              </div>
+                              <p className="text-slate-900 font-bold text-sm md:text-base leading-snug">{sysSecurity}</p>
+                            </div>
+                          </div>
+                        )}
+
                       </div>
-                      <p className="text-slate-900 font-bold text-sm md:text-base leading-snug">{sysSecurity}</p>
+                    </>
+                  )}
+
+                  {/* Additional Information Box */}
+                  {hasAdditionalInfo && (
+                    <div className="bg-white rounded-2xl p-6 md:p-8 shadow-sm border border-slate-200/80">
+                      <div className="flex items-center gap-3 pb-4 border-b border-slate-100 mb-6">
+                        <span className="w-2.5 h-6 md:h-8 bg-red-600 rounded-full inline-block shrink-0"></span>
+                        <h3 className="text-xl md:text-3xl font-normal text-slate-900 tracking-tight">Additional Information</h3>
+                      </div>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        {addOS && (
+                          <div className="p-4 rounded-xl bg-slate-50/80 border border-slate-100 hover:bg-slate-100/80 transition-colors">
+                            <p className="text-base font-black uppercase tracking-wider text-red-600 mb-1">Operating System</p>
+                            <p className="text-slate-900 text-base">{addOS}</p>
+                          </div>
+                        )}
+                        {addColor && (
+                          <div className="p-4 rounded-xl bg-slate-50/80 border border-slate-100 hover:bg-slate-100/80 transition-colors">
+                            <p className="text-base font-black uppercase tracking-wider text-red-600 mb-1">Color</p>
+                            <p className="text-slate-900 text-base">{addColor}</p>
+                          </div>
+                        )}
+                        {addSoftware && (
+                          <div className="p-4 rounded-xl bg-slate-50/80 border border-slate-100 hover:bg-slate-100/80 transition-colors">
+                            <p className="text-base font-black uppercase tracking-wider text-red-600 mb-1">Included Software</p>
+                            <p className="text-slate-900 text-base">{addSoftware}</p>
+                          </div>
+                        )}
+                        {addIncluded && (
+                          <div className="p-4 rounded-xl bg-slate-50/80 border border-slate-100 hover:bg-slate-100/80 transition-colors">
+                            <p className="text-base font-black uppercase tracking-wider text-red-600 mb-1">What's Included?</p>
+                            <p className="text-slate-900 text-base">{addIncluded}</p>
+                          </div>
+                        )}
+                      </div>
                     </div>
-                  </div>
+                  )}
 
                 </div>
-
-                {/* Additional Information Box */}
-                <div className="bg-white rounded-2xl p-6 md:p-8 shadow-sm border border-slate-200/80">
-                  <div className="flex items-center gap-3 pb-4 border-b border-slate-100 mb-6">
-                    <span className="w-2.5 h-6 md:h-8 bg-red-600 rounded-full inline-block shrink-0"></span>
-                    <h3 className="text-xl md:text-3xl font-normal text-slate-900 tracking-tight">Additional Information</h3>
-                  </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <div className="p-4 rounded-xl bg-slate-50/80 border border-slate-100 hover:bg-slate-100/80 transition-colors">
-                      <p className="text-base font-black uppercase tracking-wider text-red-600 mb-1">Operating System</p>
-                      <p className="text-slate-900 text-base">{addOS}</p>
-                    </div>
-                    <div className="p-4 rounded-xl bg-slate-50/80 border border-slate-100 hover:bg-slate-100/80 transition-colors">
-                      <p className="text-base font-black uppercase tracking-wider text-red-600 mb-1">Color</p>
-                      <p className="text-slate-900 text-base">{addColor}</p>
-                    </div>
-                    <div className="p-4 rounded-xl bg-slate-50/80 border border-slate-100 hover:bg-slate-100/80 transition-colors">
-                      <p className="text-base font-black uppercase tracking-wider text-red-600 mb-1">Included Software</p>
-                      <p className="text-slate-900 text-base">{addSoftware}</p>
-                    </div>
-                    <div className="p-4 rounded-xl bg-slate-50/80 border border-slate-100 hover:bg-slate-100/80 transition-colors">
-                      <p className="text-base font-black uppercase tracking-wider text-red-600 mb-1">What's Included?</p>
-                      <p className="text-slate-900 text-base">{addIncluded}</p>
-                    </div>
-                  </div>
-                </div>
-
-              </div>
+              )}
 
               {/* Right Column: Feature Specification Box */}
-              <div className="lg:col-span-4 flex">
-                <div className="bg-white rounded-2xl p-6 md:p-8 shadow-sm border border-slate-200/80 w-full flex flex-col justify-between sticky top-28">
-                  <div>
-                    <div className="flex items-center gap-3 pb-4 border-b border-slate-100 mb-6">
-                      <span className="w-2.5 h-6 md:h-8 bg-red-600 rounded-full inline-block shrink-0"></span>
-                      <h3 className="text-xl md:text-3xl font-normal text-slate-900 tracking-tight">Feature Specification</h3>
-                    </div>
-                    <div className="space-y-5">
-                      <div className="border-l-2 border-red-600/40 hover:border-red-600 transition-colors pl-4 py-1">
-                        <h4 className="text-base font-black uppercase tracking-wider text-red-600 mb-1">Total Weight</h4>
-                        <p className="text-slate-900 text-base">{featWeight}</p>
+              {hasFeatureSpecs && (
+                <div className={`${hasSystemSpecs || hasAdditionalInfo ? 'lg:col-span-4' : 'lg:col-span-12'} flex`}>
+                  <div className="bg-white rounded-2xl p-6 md:p-8 shadow-sm border border-slate-200/80 w-full flex flex-col justify-between sticky top-28">
+                    <div>
+                      <div className="flex items-center gap-3 pb-4 border-b border-slate-100 mb-6">
+                        <span className="w-2.5 h-6 md:h-8 bg-red-600 rounded-full inline-block shrink-0"></span>
+                        <h3 className="text-xl md:text-3xl font-normal text-slate-900 tracking-tight">Feature Specification</h3>
                       </div>
-                      <div className="border-l-2 border-red-600/40 hover:border-red-600 transition-colors pl-4 py-1">
-                        <h4 className="text-base font-black uppercase tracking-wider text-red-600 mb-1">Battery & Charging</h4>
-                        <p className="text-slate-900 text-sm md:text-base leading-relaxed">{featBattery}</p>
-                      </div>
-                      <div className="border-l-2 border-red-600/40 hover:border-red-600 transition-colors pl-4 py-1">
-                        <h4 className="text-base font-black uppercase tracking-wider text-red-600 mb-1">Ports & Slots</h4>
-                        <p className="text-slate-900 text-sm md:text-base leading-relaxed whitespace-pre-line">{featPorts}</p>
-                      </div>
-                      <div className="border-l-2 border-red-600/40 hover:border-red-600 transition-colors pl-4 py-1">
-                        <h4 className="text-base font-black uppercase tracking-wider text-red-600 mb-1">Web Camera</h4>
-                        <p className="text-slate-900 text-base">{featCamera}</p>
-                      </div>
-                      <div className="border-l-2 border-red-600/40 hover:border-red-600 transition-colors pl-4 py-1">
-                        <h4 className="text-base font-black uppercase tracking-wider text-red-600 mb-1">Keyboard</h4>
-                        <p className="text-slate-900 text-sm md:text-base leading-relaxed whitespace-pre-line">{featKeyboard}</p>
-                      </div>
-                      <div className="border-l-2 border-red-600/40 hover:border-red-600 transition-colors pl-4 py-1">
-                        <h4 className="text-base font-black uppercase tracking-wider text-red-600 mb-1">Wireless Connectivity</h4>
-                        <p className="text-slate-900 text-base">{featWireless}</p>
+                      <div className="space-y-5">
+                        {featWeight && (
+                          <div className="border-l-2 border-red-600/40 hover:border-red-600 transition-colors pl-4 py-1">
+                            <h4 className="text-base font-black uppercase tracking-wider text-red-600 mb-1">Total Weight</h4>
+                            <p className="text-slate-900 text-base">{featWeight}</p>
+                          </div>
+                        )}
+                        {featBattery && (
+                          <div className="border-l-2 border-red-600/40 hover:border-red-600 transition-colors pl-4 py-1">
+                            <h4 className="text-base font-black uppercase tracking-wider text-red-600 mb-1">Battery & Charging</h4>
+                            <p className="text-slate-900 text-sm md:text-base leading-relaxed">{featBattery}</p>
+                          </div>
+                        )}
+                        {featPorts && (
+                          <div className="border-l-2 border-red-600/40 hover:border-red-600 transition-colors pl-4 py-1">
+                            <h4 className="text-base font-black uppercase tracking-wider text-red-600 mb-1">Ports & Slots</h4>
+                            <p className="text-slate-900 text-sm md:text-base leading-relaxed whitespace-pre-line">{featPorts}</p>
+                          </div>
+                        )}
+                        {featCamera && (
+                          <div className="border-l-2 border-red-600/40 hover:border-red-600 transition-colors pl-4 py-1">
+                            <h4 className="text-base font-black uppercase tracking-wider text-red-600 mb-1">Web Camera</h4>
+                            <p className="text-slate-900 text-base">{featCamera}</p>
+                          </div>
+                        )}
+                        {featKeyboard && (
+                          <div className="border-l-2 border-red-600/40 hover:border-red-600 transition-colors pl-4 py-1">
+                            <h4 className="text-base font-black uppercase tracking-wider text-red-600 mb-1">Keyboard</h4>
+                            <p className="text-slate-900 text-sm md:text-base leading-relaxed whitespace-pre-line">{featKeyboard}</p>
+                          </div>
+                        )}
+                        {featWireless && (
+                          <div className="border-l-2 border-red-600/40 hover:border-red-600 transition-colors pl-4 py-1">
+                            <h4 className="text-base font-black uppercase tracking-wider text-red-600 mb-1">Wireless Connectivity</h4>
+                            <p className="text-slate-900 text-base">{featWireless}</p>
+                          </div>
+                        )}
                       </div>
                     </div>
                   </div>
                 </div>
-              </div>
+              )}
 
             </div>
           </div>
@@ -1221,12 +1354,9 @@ const ProductDetails: React.FC = () => {
 
               {/* Buy It Now */}
               <button 
-                onClick={() => {
-                  if (!product) return;
-                  addProductToCart(product, quantity);
-                  navigate('/checkout-light');
-                }}
-                className="py-2.5 md:py-3 px-4 md:px-8 bg-slate-900 text-white rounded-xl font-black text-[10px] md:text-xs uppercase tracking-widest hover:bg-black transition-all shadow-sm active:scale-[0.98] whitespace-nowrap"
+                onClick={handleBuyNow}
+                disabled={product.stock <= 0}
+                className="py-2.5 md:py-3 px-4 md:px-8 bg-slate-900 text-white rounded-xl font-black text-[10px] md:text-xs uppercase tracking-widest hover:bg-black transition-all shadow-sm active:scale-[0.98] whitespace-nowrap disabled:opacity-50"
               >
                 BUY IT NOW
               </button>

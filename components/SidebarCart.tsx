@@ -3,9 +3,11 @@ import { useNavigate, useLocation, Link } from 'react-router-dom';
 import { X, ShoppingCart, ArrowRight } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { useCart, CartItem } from '../lib/CartContext';
+import { getItemVariantEntries, resolveProductIdFromCartItem } from '../lib/variants';
 
 export interface SidebarCartItem {
   id: string;
+  product_id?: string;
   name: string;
   price: number;
   quantity: number;
@@ -14,12 +16,13 @@ export interface SidebarCartItem {
   image?: string;
   category?: string;
   brand?: string;
-  specs?: Record<string, string>;
+  specs?: Record<string, any>;
   discount_type?: 'none' | 'percentage' | 'fixed' | null;
   discount_value?: number;
   color?: string;
   colour?: string;
   variant?: string;
+  selected_variants?: Record<string, string>;
   [key: string]: any;
 }
 
@@ -96,12 +99,9 @@ export const SidebarCart: React.FC<SidebarCartProps> = ({
   };
 
   const getItemSubtitle = (item: SidebarCartItem): string | null => {
-    if (item.colour) return `Colour: ${item.colour}`;
-    if (item.color) return `Colour: ${item.color}`;
-    if (item.variant) return `Variant: ${item.variant}`;
-    if (item.specs && Object.keys(item.specs).length > 0) {
-      const [key, val] = Object.entries(item.specs)[0];
-      return `${key}: ${val}`;
+    const variantEntries = getItemVariantEntries(item);
+    if (variantEntries.length > 0) {
+      return variantEntries.map(([k, v]) => `${k}: ${v}`).join(' • ');
     }
     if (item.brand && item.category) return `${item.brand} • ${item.category}`;
     if (item.category) return item.category;
@@ -113,7 +113,7 @@ export const SidebarCart: React.FC<SidebarCartProps> = ({
     if (item.link && typeof item.link === 'string') return item.link;
     if (item.url && typeof item.url === 'string') return item.url;
     
-    const slug = item.slug || item.id;
+    const slug = item.slug || resolveProductIdFromCartItem(item);
     if (!slug) return '/products';
 
     if (slug.startsWith('/')) return slug;
@@ -284,12 +284,29 @@ export const SidebarCart: React.FC<SidebarCartProps> = ({
                           {item.name}
                         </Link>
 
-                        {/* Optional Subtitle / Specs / Colour */}
-                        {subtitle && (
-                          <p className="text-[11px] text-slate-500 font-medium mt-0.5 truncate">
-                            {subtitle}
-                          </p>
-                        )}
+                        {/* Selected Variant Tags or Subtitle */}
+                        {(() => {
+                          const variantEntries = getItemVariantEntries(item);
+                          if (variantEntries.length > 0) {
+                            return (
+                              <div className="flex flex-wrap gap-1 mt-1">
+                                {variantEntries.map(([k, v]) => (
+                                  <span
+                                    key={`${k}-${v}`}
+                                    className="inline-flex items-center px-1.5 py-0.5 rounded bg-slate-100 text-[10px] font-semibold text-slate-700"
+                                  >
+                                    {k}: {v}
+                                  </span>
+                                ))}
+                              </div>
+                            );
+                          }
+                          return subtitle ? (
+                            <p className="text-[11px] text-slate-500 font-medium mt-0.5 truncate">
+                              {subtitle}
+                            </p>
+                          ) : null;
+                        })()}
 
                         {/* Price */}
                         <div className="mt-1">
