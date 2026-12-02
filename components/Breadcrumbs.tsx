@@ -14,7 +14,7 @@ interface BreadcrumbsProps {
   homePath?: string;
 }
 
-const Breadcrumbs: React.FC<BreadcrumbsProps> = ({ items, currentPage, className, homePath = '/customised' }) => {
+const Breadcrumbs: React.FC<BreadcrumbsProps> = ({ items, currentPage, className, homePath = '/' }) => {
   return (
     <div className={`flex items-center gap-4 ${className}`}>
       <Link 
