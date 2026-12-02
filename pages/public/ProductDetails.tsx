@@ -492,21 +492,21 @@ const ProductDetails: React.FC = () => {
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 md:gap-20 items-start">
           
           {/* Visual Showcase (Left - 6 Columns) */}
-          <div className="lg:col-span-6 space-y-8 animate-in fade-in slide-in-from-left duration-700">
-             <div className="w-full max-w-md lg:max-w-[420px] mx-auto aspect-[3/4] bg-[#F7F8FA] rounded-2xl overflow-hidden flex items-center justify-center p-8 md:p-12 relative border border-slate-50 group">
+          <div className="lg:col-span-6 space-y-6 animate-in fade-in slide-in-from-left duration-700">
+             <div className="w-full flex items-center justify-center relative group py-2 md:py-4">
                 <img 
                   src={activeImage || product.image_url || undefined} 
-                  className="w-full h-full object-contain transition-transform duration-1000 group-hover:scale-105" 
+                  className="w-full max-h-[520px] sm:max-h-[580px] lg:max-h-[640px] object-contain transition-transform duration-700 group-hover:scale-[1.03]" 
                   alt={product.name} 
                 />
-                <div className="absolute top-6 left-6 md:top-8 md:left-8">
-                   <div className="px-4 py-2 bg-white/80 backdrop-blur-xl border border-white rounded-full flex items-center gap-3 shadow-sm">
+                <div className="absolute top-2 left-2">
+                   <div className="px-4 py-2 bg-white/95 backdrop-blur-xl border border-slate-200/80 rounded-full flex items-center gap-3 shadow-sm">
                       <div className="w-2 h-2 bg-emerald-500 rounded-full animate-pulse"></div>
                       <span className="text-[9px] font-black uppercase tracking-widest text-slate-500">Stock Verified</span>
                    </div>
                 </div>
                 {product.discount_type !== 'none' && (
-                  <div className="absolute top-6 right-6 md:top-8 md:right-8">
+                  <div className="absolute top-2 right-2">
                      <div className="w-12 h-12 md:w-14 md:h-14 bg-red-600 text-white rounded-full flex items-center justify-center font-black text-[10px] uppercase tracking-widest shadow-xl rotate-12">
                         Sale
                      </div>
@@ -521,7 +521,7 @@ const ProductDetails: React.FC = () => {
                        key={i}
                        type="button"
                        onClick={() => setActiveImage(imgUrl)}
-                       className={`aspect-square w-[72px] sm:w-[84px] md:w-[94px] bg-slate-50 rounded-2xl border p-2 flex items-center justify-center transition-all cursor-pointer ${
+                       className={`aspect-square w-[76px] sm:w-[88px] md:w-[96px] bg-white rounded-xl border p-2 flex items-center justify-center transition-all cursor-pointer ${
                          activeImage === imgUrl 
                            ? 'border-slate-900 ring-2 ring-slate-900/15 shadow-sm opacity-100' 
                            : 'border-slate-200/80 opacity-60 hover:opacity-100 hover:border-slate-400'

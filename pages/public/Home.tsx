@@ -81,7 +81,7 @@ const BRANCHES = [
     address: 'No 8, Jalan Kebudayaan 1, Taman Universiti, 81300 Skudai, Johor.',
     lat: 1.5435,
     lng: 103.6267,
-    phone: '+60 7-521 1111',
+    phone: '+60 7-595 3050',
     city: 'Skudai',
     image: 'https://images.unsplash.com/photo-1531297484001-80022131f5a1?auto=format&fit=crop&q=80'
   },
@@ -822,7 +822,6 @@ const Home: React.FC = () => {
                  to={banner.link || '/products'}
                  className={`absolute inset-0 block cursor-pointer transition-opacity duration-1000 ease-in-out ${index === currentSlide ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'}`}
                >
-                  <div className="absolute inset-0 bg-gradient-to-r from-slate-950/80 via-slate-950/40 to-transparent z-10"></div>
                   <img src={banner.image_url} className="w-full h-full object-cover" alt={banner.title || `Meadow Banner ${index + 1}`} />
 
                   {/* Dynamic Banner Overlay Content */}

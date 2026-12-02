@@ -17,8 +17,7 @@ import {
   ShieldCheck,
   Wrench,
   Laptop,
-  Settings,
-  Edit3
+  Settings
 } from 'lucide-react';
 import PublicNavbar from '../../components/PublicNavbar';
 import Footer from '../../components/Footer';
@@ -194,19 +193,6 @@ const OurStores: React.FC = () => {
             <p className="text-lg md:text-xl font-light italic text-white/90 max-w-xl animate-in fade-in slide-in-from-bottom duration-1000 delay-300">
               {storesSettings.hero_subtitle || "Discover Meadow's physical spaces across Johor"}
             </p>
-
-            {(profile?.role === 'admin' || profile?.role === 'superadmin') && (
-              <div className="mt-6 animate-in fade-in slide-in-from-bottom duration-1000 delay-500">
-                <Link
-                  to="/admin/stores"
-                  className="inline-flex items-center gap-2 px-4 py-2.5 bg-white/20 hover:bg-white/30 backdrop-blur-md text-white rounded-xl text-xs font-bold uppercase tracking-wider transition-all border border-white/30 shadow-lg group"
-                >
-                  <Edit3 size={14} className="group-hover:rotate-12 transition-transform" />
-                  <span>Edit in Admin Panel</span>
-                  <ArrowRight size={13} className="group-hover:translate-x-0.5 transition-transform" />
-                </Link>
-              </div>
-            )}
           </div>
         </div>
       </section>
@@ -237,17 +223,8 @@ const OurStores: React.FC = () => {
             })}
           </div>
 
-          {/* Right Action: Admin Edit & View Toggle Pills */}
+          {/* Right Action: View Toggle Pills */}
           <div className="flex items-center gap-3 flex-wrap">
-            <Link
-              to="/admin/stores"
-              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-full text-xs font-semibold bg-white border border-slate-200 text-slate-700 hover:text-slate-900 hover:bg-slate-50 transition-all shadow-xs"
-              title="Edit stores in backend admin panel"
-            >
-              <Settings size={14} className="text-slate-500" />
-              <span>Edit in Admin Panel</span>
-            </Link>
-
             {/* View Toggle Pill */}
             <div className="inline-flex items-center bg-white border border-slate-200 rounded-full p-1 shadow-sm shrink-0">
               <button
