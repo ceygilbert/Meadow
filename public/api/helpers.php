@@ -405,7 +405,7 @@ function readOurStoresFromMysql(PDO $pdo): ?array
             'hero_eyebrow' => $pageSettings['hero_eyebrow'] ?? 'Store Locator',
             'hero_title' => $pageSettings['hero_title'] ?? 'Find a Meadow Store Near You',
             'hero_subtitle' => $pageSettings['hero_subtitle'] ?? "Discover Meadow's physical spaces across Johor",
-            'hero_video_url' => $pageSettings['hero_video_url'] ?? 'https://illuminatelabs.space/assets/locator_vd.mp4',
+            'hero_video_url' => $pageSettings['hero_video_url'] ?? '/assets/aistudio/locator_vd_bdc4e941.webm',
             'stores' => $mysqlStores,
             'updated_at' => $pageSettings['updated_at'] ?? gmdate('c'),
         ];

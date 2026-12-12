@@ -889,13 +889,13 @@ const HomePageSettingsPage: React.FC = () => {
                 <div className="md:col-span-2 aspect-video rounded-xl overflow-hidden bg-black border border-slate-200 relative">
                   {settings.store_media_type === 'image' ? (
                     <img 
-                      src={settings.store_media_url || 'https://illuminatelabs.space/assets/locator_vd.mp4'} 
+                      src={settings.store_media_url || '/assets/aistudio/locator_vd_bdc4e941.webm'} 
                       alt="Store Media" 
                       className="w-full h-full object-cover" 
                     />
                   ) : (
                     <video 
-                      src={settings.store_media_url || 'https://illuminatelabs.space/assets/locator_vd.mp4'} 
+                      src={settings.store_media_url || '/assets/aistudio/locator_vd_bdc4e941.webm'} 
                       autoPlay 
                       loop 
                       muted 

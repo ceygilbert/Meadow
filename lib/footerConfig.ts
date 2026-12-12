@@ -63,6 +63,7 @@ export const DEFAULT_FOOTER_CONFIG: FooterConfig = {
         { id: "c-2", name: "Our Store", url: "/our-stores", isVisible: true },
         { id: "c-3", name: "Events", url: "/events", isVisible: true },
         { id: "c-4", name: "Suppliers", url: "/suppliers", isVisible: true },
+        { id: "c-nvidia", name: "Nvidia Supplier", url: "/nvidia-supplier", isVisible: true },
         { id: "c-5", name: "Career", url: "/career", isVisible: true },
       ],
     },
@@ -102,18 +103,26 @@ function formatParsedConfig(parsed: any): FooterConfig {
     Array.isArray(col.items) && col.items.some((item) => item.url === '/suppliers' || item.url === '/supplier')
   );
 
+  // Check if Nvidia Supplier link exists in any column; if not, inject it
+  const hasNvidiaSupplierLink = parsedColumns.some((col: FooterColumn) =>
+    Array.isArray(col.items) && col.items.some((item) => item.url === '/nvidia-supplier' || item.url === '/suppliers/nvidia')
+  );
+
   // Check if a career link exists in any column; if not, inject it
   const hasCareerLink = parsedColumns.some((col: FooterColumn) =>
     Array.isArray(col.items) && col.items.some((item) => item.url === '/career' || item.url === '/careers')
   );
 
   let finalColumns = parsedColumns;
-  if ((!hasSupplierLink || !hasCareerLink) && finalColumns.length > 0) {
+  if ((!hasSupplierLink || !hasNvidiaSupplierLink || !hasCareerLink) && finalColumns.length > 0) {
     finalColumns = finalColumns.map((col: FooterColumn, idx: number) => {
       if (idx === 0 || col.id === 'col-company') {
         const extraItems: FooterMenuItem[] = [];
         if (!hasSupplierLink) {
           extraItems.push({ id: "c-supplier", name: "Suppliers", url: "/suppliers", isVisible: true });
+        }
+        if (!hasNvidiaSupplierLink) {
+          extraItems.push({ id: "c-nvidia", name: "Nvidia Supplier", url: "/nvidia-supplier", isVisible: true });
         }
         if (!hasCareerLink) {
           extraItems.push({ id: "c-career", name: "Career", url: "/career", isVisible: true });

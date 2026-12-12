@@ -177,7 +177,7 @@ export const DEFAULT_OUR_STORES_SETTINGS: OurStoresSettings = {
   hero_eyebrow: 'Store Locator',
   hero_title: 'Find a Meadow Store Near You',
   hero_subtitle: "Discover Meadow's physical spaces across Johor",
-  hero_video_url: 'https://illuminatelabs.space/assets/locator_vd.mp4',
+  hero_video_url: '/assets/aistudio/locator_vd_bdc4e941.webm',
   stores: DEFAULT_STORE_LIST,
 };
 
@@ -218,7 +218,10 @@ function sanitizeStoresSettings(raw: any): OurStoresSettings {
     hero_eyebrow: raw.hero_eyebrow || DEFAULT_OUR_STORES_SETTINGS.hero_eyebrow,
     hero_title: raw.hero_title || DEFAULT_OUR_STORES_SETTINGS.hero_title,
     hero_subtitle: raw.hero_subtitle || DEFAULT_OUR_STORES_SETTINGS.hero_subtitle,
-    hero_video_url: raw.hero_video_url || DEFAULT_OUR_STORES_SETTINGS.hero_video_url,
+    hero_video_url:
+      !raw.hero_video_url || String(raw.hero_video_url).includes('illuminatelabs.space')
+        ? DEFAULT_OUR_STORES_SETTINGS.hero_video_url
+        : raw.hero_video_url,
     stores: storesList,
     updated_at: raw.updated_at,
   };

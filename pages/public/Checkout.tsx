@@ -773,7 +773,7 @@ const Checkout: React.FC = () => {
                 </svg>
               </a>
               <a href="#" className="w-10 h-10 bg-white/5 border border-white/10 rounded-full flex items-center justify-center text-white/40 hover:text-white hover:border-white transition-all shadow-sm group">
-                <img src="https://illuminatelabs.space/assets/xhs_logo.png" className="w-5 h-5 object-contain brightness-0 invert opacity-40 group-hover:opacity-100 transition-all" referrerPolicy="no-referrer" alt="Xiaohongshu" />
+                <img src="/assets/aistudio/xhs_logo_69875a2e.png" className="w-5 h-5 object-contain rounded-[4px] opacity-80 group-hover:opacity-100 transition-all" referrerPolicy="no-referrer" alt="Xiaohongshu" />
               </a>
             </div>
             <div className="flex items-center gap-8">

@@ -1300,7 +1300,7 @@ if ($method === 'POST' && $route === '/stores/sync') {
             'hero_eyebrow' => (string)($payload['hero_eyebrow'] ?? 'Store Locator'),
             'hero_title' => (string)($payload['hero_title'] ?? 'Find a Meadow Store Near You'),
             'hero_subtitle' => (string)($payload['hero_subtitle'] ?? "Discover Meadow's physical spaces across Johor"),
-            'hero_video_url' => sanitizeStoreUrl($payload['hero_video_url'] ?? '') ?: 'https://illuminatelabs.space/assets/locator_vd.mp4',
+            'hero_video_url' => sanitizeStoreUrl($payload['hero_video_url'] ?? '') ?: '/assets/aistudio/locator_vd_bdc4e941.webm',
             'stores' => $sanitizedStores,
             'updated_at' => gmdate('c'),
         ];

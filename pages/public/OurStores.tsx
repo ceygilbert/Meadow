@@ -174,7 +174,7 @@ const OurStores: React.FC = () => {
       <section className="relative h-[70vh] min-h-[480px] flex items-center overflow-hidden">
         <video 
           key={storesSettings.hero_video_url}
-          src={storesSettings.hero_video_url || "https://illuminatelabs.space/assets/locator_vd.mp4"}
+          src={storesSettings.hero_video_url || "/assets/aistudio/locator_vd_bdc4e941.webm"}
           autoPlay
           loop
           muted

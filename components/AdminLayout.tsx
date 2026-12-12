@@ -29,7 +29,8 @@ import {
   CheckCircle2,
   AlertCircle,
   X,
-  Mail
+  Mail,
+  Cpu
 } from 'lucide-react';
 import { getActiveDatabaseDriver, setDatabaseDriver } from '../lib/supabase';
 import { fetchInboxMessages, getCachedInboxMessages, INBOX_UPDATED_EVENT } from '../services/inboxService';
@@ -116,6 +117,7 @@ const AdminLayout: React.FC<AdminLayoutProps> = ({ onLogout }) => {
     { name: 'Our Story', path: '/admin/our-story', icon: BookOpen },
     { name: 'Our Stores', path: '/admin/stores', icon: MapPin },
     { name: 'Supplier Page', path: '/admin/supplier', icon: Truck },
+    { name: 'Nvidia Supplier', path: '/admin/nvidia-supplier', icon: Cpu },
     { name: 'Footer', path: '/admin/footer', icon: PanelBottom },
   ];
 

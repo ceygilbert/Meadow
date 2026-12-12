@@ -68,7 +68,7 @@ const Footer: React.FC<FooterProps> = ({ theme = 'light', className = '' }) => {
             <Link to="/">
               <img 
                 src={isDark ? WHITE_LOGO_URL : RED_LOGO_URL} 
-                className={`h-16 w-auto mb-6 ${isDark ? 'opacity-90 hover:opacity-100 transition-opacity' : 'grayscale opacity-75'}`} 
+                className={isDark ? 'h-32 w-auto mb-6 object-contain opacity-90 hover:opacity-100 transition-opacity' : 'h-32 w-auto mb-6 object-contain'} 
                 alt="Meadow" 
               />
             </Link>
@@ -323,11 +323,11 @@ const Footer: React.FC<FooterProps> = ({ theme = 'light', className = '' }) => {
                   }`}
                 >
                   <img 
-                    src="https://illuminatelabs.space/assets/xhs_logo.png" 
-                    className={`w-5 h-5 object-contain transition-opacity ${
+                    src="/assets/aistudio/xhs_logo_69875a2e.png" 
+                    className={`w-5 h-5 object-contain rounded-[4px] transition-opacity ${
                       isDark 
-                        ? 'brightness-0 invert opacity-80 group-hover:opacity-100' 
-                        : 'opacity-60 group-hover:opacity-100'
+                        ? 'opacity-90 group-hover:opacity-100' 
+                        : 'opacity-85 group-hover:opacity-100'
                     }`} 
                     referrerPolicy="no-referrer" 
                     alt="Xiaohongshu" 

@@ -11,7 +11,7 @@ export const DEFAULT_HOMEPAGE_SETTINGS: HomePageSettings = {
       image_url: 'https://hxfftpvzumcvtnzbpegb.supabase.co/storage/v1/object/public/generals/banner_1.png',
       title: 'Precision Performance',
       subtitle: 'Build your dream custom rig with top hardware',
-      link: '/customised',
+      link: '/nvidia-supplier',
       button_text: 'Start Building',
       is_active: true
     },
@@ -45,7 +45,7 @@ export const DEFAULT_HOMEPAGE_SETTINGS: HomePageSettings = {
   store_btn_text: 'Our Locations',
   store_btn_link: '/our-stores',
   store_video_label: 'TAMAN PELANGI ASUS STORE',
-  store_media_url: 'https://illuminatelabs.space/assets/locator_vd.mp4',
+  store_media_url: '/assets/aistudio/locator_vd_bdc4e941.webm',
   store_media_type: 'video'
 };
 
@@ -72,7 +72,11 @@ function mergeHomePageSettings(raw: any): HomePageSettings {
     store_btn_text: raw.store_btn_text ?? DEFAULT_HOMEPAGE_SETTINGS.store_btn_text,
     store_btn_link: raw.store_btn_link ?? DEFAULT_HOMEPAGE_SETTINGS.store_btn_link,
     store_video_label: raw.store_video_label ?? DEFAULT_HOMEPAGE_SETTINGS.store_video_label,
-    store_media_url: raw.store_media_url ?? DEFAULT_HOMEPAGE_SETTINGS.store_media_url,
+    store_media_url:
+      !raw.store_media_url ||
+      String(raw.store_media_url).includes('illuminatelabs.space')
+        ? DEFAULT_HOMEPAGE_SETTINGS.store_media_url
+        : raw.store_media_url,
     store_media_type: raw.store_media_type ?? DEFAULT_HOMEPAGE_SETTINGS.store_media_type,
     updated_at: raw.updated_at,
   };

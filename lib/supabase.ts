@@ -123,39 +123,51 @@ const safeAuthLock = async <R>(name: string, acquireTimeout: number, fn: () => P
   }
 };
 
-// Standard Supabase client instance
-const realSupabase = createClient(supabaseUrl, supabaseAnonKey, {
-  auth: {
-    persistSession: true,
-    autoRefreshToken: true,
-    lock: safeAuthLock,
-  },
-  global: {
-    fetch: resilientFetch,
-  },
-});
+// Lazily initialized Supabase client so zero remote auth/network requests fire in MySQL mode
+let realSupabaseInstance: ReturnType<typeof createClient> | null = null;
+
+const getRealSupabaseClient = () => {
+  if (!realSupabaseInstance) {
+    realSupabaseInstance = createClient(supabaseUrl, supabaseAnonKey, {
+      auth: {
+        persistSession: true,
+        autoRefreshToken: true,
+        lock: safeAuthLock,
+      },
+      global: {
+        fetch: resilientFetch,
+      },
+    });
+  }
+  return realSupabaseInstance;
+};
 
 /**
  * Universal Database Client:
  * Automatically delegates to Hostinger MariaDB/MySQL when driver is 'mysql',
- * and seamlessly uses Supabase when driver is 'supabase'.
+ * and lazily initializes Supabase only when driver is explicitly switched to 'supabase'.
  */
-export const supabase: any = new Proxy(realSupabase, {
-  get(target, prop, receiver) {
-    const isMysql = getActiveDatabaseDriver() === 'mysql';
+export const supabase: any = new Proxy(
+  {},
+  {
+    get(_target, prop) {
+      const isMysql = getActiveDatabaseDriver() === 'mysql';
 
-    if (isMysql) {
-      if (prop === 'from') {
-        return (table: string) => new MysqlQueryBuilder(table);
+      if (isMysql) {
+        if (prop === 'from') {
+          return (table: string) => new MysqlQueryBuilder(table);
+        }
+        if (prop === 'storage') {
+          return mysqlStorage;
+        }
+        if (prop === 'auth') {
+          return mysqlAuth;
+        }
       }
-      if (prop === 'storage') {
-        return mysqlStorage;
-      }
-      if (prop === 'auth') {
-        return mysqlAuth;
-      }
-    }
 
-    return Reflect.get(target, prop, receiver);
-  },
-});
+      const client = getRealSupabaseClient();
+      const value = Reflect.get(client, prop, client);
+      return typeof value === 'function' ? value.bind(client) : value;
+    },
+  }
+);

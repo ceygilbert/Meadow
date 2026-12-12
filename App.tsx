@@ -21,6 +21,7 @@ import Cart from './pages/public/Cart';
 import OurStores from './pages/public/OurStores';
 import OurStory from './pages/public/OurStory';
 import Suppliers from './pages/public/Suppliers';
+import NvidiaSupplier from './pages/public/NvidiaSupplier';
 import AllBrands from './pages/public/AllBrands';
 import Events from './pages/public/Events';
 import Contact from './pages/public/Contact';
@@ -32,6 +33,7 @@ import AdminDashboard from './pages/admin/Dashboard';
 import HomePageSettingsPage from './pages/admin/HomePageSettings';
 import OurStorySettingsPage from './pages/admin/OurStorySettings';
 import SupplierSettingsPage from './pages/admin/SupplierSettings';
+import NvidiaSupplierSettingsPage from './pages/admin/NvidiaSupplierSettings';
 import FooterSettingsPage from './pages/admin/FooterSettings';
 import StoresSettings from './pages/admin/StoresSettings';
 import ProductManagement from './pages/admin/Products';
@@ -81,6 +83,8 @@ const AppContent: React.FC = () => {
       <Route path="/our-story" element={<OurStory />} />
       <Route path="/suppliers" element={<Suppliers />} />
       <Route path="/supplier" element={<Suppliers />} />
+      <Route path="/nvidia-supplier" element={<NvidiaSupplier />} />
+      <Route path="/suppliers/nvidia" element={<NvidiaSupplier />} />
       <Route path="/events" element={<Events />} />
       <Route path="/contact" element={<Contact />} />
       <Route path="/career" element={<Career />} />
@@ -123,6 +127,7 @@ const AppContent: React.FC = () => {
         <Route path="our-story" element={<OurStorySettingsPage />} />
         <Route path="supplier" element={<SupplierSettingsPage />} />
         <Route path="suppliers" element={<SupplierSettingsPage />} />
+        <Route path="nvidia-supplier" element={<NvidiaSupplierSettingsPage />} />
         <Route path="stores" element={<StoresSettings />} />
         <Route path="our-stores" element={<StoresSettings />} />
         <Route path="footer" element={<FooterSettingsPage />} />

@@ -1553,13 +1553,13 @@ const Home: React.FC = () => {
             <div className="lg:flex-1 h-[260px] sm:h-[300px] md:h-[340px] lg:h-[350px] rounded-2xl overflow-hidden shadow-xl border border-slate-100 relative bg-black">
               {homeSettings?.store_media_type === 'image' ? (
                 <img 
-                  src={homeSettings?.store_media_url || "https://illuminatelabs.space/assets/locator_vd.mp4"}
+                  src={homeSettings?.store_media_url || "/assets/aistudio/locator_vd_bdc4e941.webm"}
                   alt="Store Location"
                   className="w-full h-full object-cover"
                 />
               ) : (
                 <video 
-                  src={homeSettings?.store_media_url || "https://illuminatelabs.space/assets/locator_vd.mp4"}
+                  src={homeSettings?.store_media_url || "/assets/aistudio/locator_vd_bdc4e941.webm"}
                   autoPlay
                   loop
                   muted

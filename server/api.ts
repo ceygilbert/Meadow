@@ -652,34 +652,6 @@ apiRouter.post('/orders', async (req: Request, res: Response) => {
   }
 });
 
-// Helper to manage persistent settings file fallback
-const SETTINGS_FILE = path.join(process.cwd(), 'data', 'app_settings.json');
-
-function readSettingsFile(): Record<string, any> {
-  try {
-    if (fs.existsSync(SETTINGS_FILE)) {
-      return JSON.parse(fs.readFileSync(SETTINGS_FILE, 'utf-8'));
-    }
-  } catch (e) {
-    console.warn('[Settings File] Read error:', e);
-  }
-  return {};
-}
-
-function writeSettingsFile(key: string, value: any) {
-  try {
-    const dir = path.dirname(SETTINGS_FILE);
-    if (!fs.existsSync(dir)) {
-      fs.mkdirSync(dir, { recursive: true });
-    }
-    const current = readSettingsFile();
-    current[key] = value;
-    fs.writeFileSync(SETTINGS_FILE, JSON.stringify(current, null, 2), 'utf-8');
-  } catch (e) {
-    console.warn('[Settings File] Write error:', e);
-  }
-}
-
 // =========================================================================
 // OUR STORES - MYSQL DATABASE & IMAGE STORAGE (NO SUPABASE)
 // =========================================================================
@@ -866,7 +838,7 @@ async function readOurStoresFromMysql(): Promise<any | null> {
       hero_eyebrow: pageSettings?.hero_eyebrow || 'Store Locator',
       hero_title: pageSettings?.hero_title || 'Find a Meadow Store Near You',
       hero_subtitle: pageSettings?.hero_subtitle || "Discover Meadow's physical spaces across Johor",
-      hero_video_url: pageSettings?.hero_video_url || 'https://illuminatelabs.space/assets/locator_vd.mp4',
+      hero_video_url: pageSettings?.hero_video_url || '/assets/aistudio/locator_vd_bdc4e941.webm',
       stores: mysqlStores,
       updated_at: pageSettings?.updated_at || new Date().toISOString(),
     };
@@ -1007,14 +979,8 @@ apiRouter.get('/stores/page-data', async (_req: Request, res: Response) => {
     if (isMysqlConfigured()) {
       const mysqlData = await readOurStoresFromMysql();
       if (mysqlData) {
-        writeSettingsFile('our_stores', mysqlData);
         return res.json({ data: mysqlData, source: 'mysql' });
       }
-    }
-
-    const fileData = readSettingsFile();
-    if ('our_stores' in fileData && fileData['our_stores']) {
-      return res.json({ data: fileData['our_stores'], source: 'local' });
     }
 
     return res.json({ data: null, source: 'empty' });
@@ -1040,13 +1006,12 @@ apiRouter.get('/settings/:key', async (req: Request, res: Response) => {
       return res.status(400).json({ error: 'Invalid setting key' });
     }
 
-    // Special MySQL-first handling for `our_stores` (merges `stores` table + `app_settings`, zero Supabase)
+    // Special MySQL-only handling for `our_stores` (merges `stores` table + `app_settings`)
     if (key === 'our_stores') {
       if (isMysqlConfigured()) {
         try {
           const mysqlData = await readOurStoresFromMysql();
           if (mysqlData) {
-            writeSettingsFile(key, mysqlData);
             return res.json({ data: mysqlData, source: 'mysql' });
           }
         } catch (dbErr: any) {
@@ -1054,14 +1019,10 @@ apiRouter.get('/settings/:key', async (req: Request, res: Response) => {
         }
       }
 
-      const fileData = readSettingsFile();
-      if (key in fileData) {
-        return res.json({ data: fileData[key], source: 'local' });
-      }
       return res.json({ data: null });
     }
 
-    // 1. Try MySQL app_settings first if configured
+    // Read strictly from MySQL app_settings
     if (isMysqlConfigured()) {
       try {
         await ensureAppSettingsTable();
@@ -1073,7 +1034,6 @@ apiRouter.get('/settings/:key', async (req: Request, res: Response) => {
           } catch {
             parsed = rows[0].setting_value;
           }
-          writeSettingsFile(key, parsed);
           return res.json({ data: parsed, source: 'mysql' });
         }
 
@@ -1090,19 +1050,12 @@ apiRouter.get('/settings/:key', async (req: Request, res: Response) => {
                ON DUPLICATE KEY UPDATE setting_value = VALUES(setting_value), updated_at = NOW()`,
               [key, JSON.stringify(parsed)]
             );
-            writeSettingsFile(key, parsed);
             return res.json({ data: parsed, source: 'mysql' });
           }
         }
       } catch (dbErr: any) {
         console.warn(`[Settings] DB read warning for ${key}:`, dbErr.message);
       }
-    }
-
-    // 2. Fallback to file storage
-    const fileData = readSettingsFile();
-    if (key in fileData) {
-      return res.json({ data: fileData[key], source: 'local' });
     }
 
     return res.json({ data: null });
@@ -1120,22 +1073,20 @@ apiRouter.post('/settings/:key', async (req: Request, res: Response) => {
     }
     const { value } = req.body;
 
-    // 1. Persist to MySQL app_settings if configured
-    if (isMysqlConfigured()) {
-      await ensureAppSettingsTable();
-      const valStr = typeof value === 'object' ? JSON.stringify(value) : String(value);
-      await execute(
-        `INSERT INTO app_settings (setting_key, setting_value, updated_at)
-         VALUES (?, ?, NOW())
-         ON DUPLICATE KEY UPDATE setting_value = VALUES(setting_value), updated_at = NOW()`,
-        [key, valStr]
-      );
+    if (!isMysqlConfigured()) {
+      return res.status(503).json({ error: 'MySQL database is not connected.' });
     }
 
-    // 2. Write local JSON backup
-    writeSettingsFile(key, value);
+    await ensureAppSettingsTable();
+    const valStr = typeof value === 'object' ? JSON.stringify(value) : String(value);
+    await execute(
+      `INSERT INTO app_settings (setting_key, setting_value, updated_at)
+       VALUES (?, ?, NOW())
+       ON DUPLICATE KEY UPDATE setting_value = VALUES(setting_value), updated_at = NOW()`,
+      [key, valStr]
+    );
 
-    res.json({ success: true, key, value, storage: isMysqlConfigured() ? 'mysql' : 'local' });
+    res.json({ success: true, key, value, storage: 'mysql' });
   } catch (err: any) {
     res.status(500).json({ error: err.message });
   }
@@ -1148,26 +1099,19 @@ apiRouter.delete('/settings/:key', async (req: Request, res: Response) => {
     if (!/^[a-zA-Z0-9_-]{1,100}$/.test(key)) {
       return res.status(400).json({ error: 'Invalid setting key' });
     }
-    try {
-      const fileData = readSettingsFile();
-      delete fileData[key];
-      fs.writeFileSync(SETTINGS_FILE, JSON.stringify(fileData, null, 2), 'utf-8');
-    } catch {}
 
-    if (isMysqlConfigured()) {
-      try {
-        await ensureAppSettingsTable();
-        await execute('DELETE FROM app_settings WHERE setting_key = ?', [key]);
-        if (key === 'our_stores') {
-          await execute('DELETE FROM stores');
-        }
-        const legacy = LEGACY_UNIT_SETTINGS_MAP[key];
-        if (legacy) {
-          await execute('DELETE FROM units WHERE id = ?', [legacy.id]);
-        }
-      } catch (e: any) {
-        console.warn(`[Settings] DB delete warning for ${key}:`, e.message);
-      }
+    if (!isMysqlConfigured()) {
+      return res.status(503).json({ error: 'MySQL database is not connected.' });
+    }
+
+    await ensureAppSettingsTable();
+    await execute('DELETE FROM app_settings WHERE setting_key = ?', [key]);
+    if (key === 'our_stores') {
+      await execute('DELETE FROM stores');
+    }
+    const legacy = LEGACY_UNIT_SETTINGS_MAP[key];
+    if (legacy) {
+      await execute('DELETE FROM units WHERE id = ?', [legacy.id]);
     }
 
     res.json({ success: true, key });
@@ -1212,12 +1156,6 @@ apiRouter.get('/stores', async (_req: Request, res: Response) => {
       }
     }
 
-    // Fallback to local settings file only when MySQL is not configured
-    const fileData = readSettingsFile();
-    if (fileData['our_stores'] && Array.isArray(fileData['our_stores'].stores)) {
-      return res.json({ data: fileData['our_stores'].stores, source: 'local' });
-    }
-
     return res.json({ data: [] });
   } catch (err: any) {
     res.status(500).json({ error: err.message });
@@ -1258,7 +1196,7 @@ apiRouter.post('/stores/sync', async (req: Request, res: Response) => {
       hero_eyebrow: String(payload.hero_eyebrow || 'Store Locator'),
       hero_title: String(payload.hero_title || 'Find a Meadow Store Near You'),
       hero_subtitle: String(payload.hero_subtitle || "Discover Meadow's physical spaces across Johor"),
-      hero_video_url: sanitizeStoreUrl(payload.hero_video_url) || 'https://illuminatelabs.space/assets/locator_vd.mp4',
+      hero_video_url: sanitizeStoreUrl(payload.hero_video_url) || '/assets/aistudio/locator_vd_bdc4e941.webm',
       stores: sanitizedStores,
       updated_at: new Date().toISOString(),
     };
@@ -1334,9 +1272,6 @@ apiRouter.post('/stores/sync', async (req: Request, res: Response) => {
         await execute('DELETE FROM stores');
       }
 
-      // Update local JSON cache after MySQL commit succeeds
-      writeSettingsFile('our_stores', enrichedPayload);
-
       return res.json({
         success: true,
         storage: 'mysql',
@@ -1345,14 +1280,8 @@ apiRouter.post('/stores/sync', async (req: Request, res: Response) => {
       });
     }
 
-    // Local fallback when MySQL env vars are not set yet
-    writeSettingsFile('our_stores', enrichedPayload);
-
-    return res.json({
-      success: true,
-      storage: 'local',
-      message: 'Saved locally (MySQL credentials DB_HOST/DB_USER/DB_PASSWORD/DB_NAME not yet configured in .env).',
-      data: enrichedPayload,
+    return res.status(503).json({
+      error: 'MySQL database is not connected.',
     });
   } catch (err: any) {
     console.error('[Stores Sync MySQL Error]:', err);
@@ -1530,11 +1459,7 @@ async function insertInboxMessage(record: any): Promise<any> {
     return rows.length > 0 ? mapInboxRowToMessage(rows[0]) : { ...record, id };
   }
 
-  // Local fallback only when MySQL is not configured
-  const existing = await readInboxMessages();
-  const saved = { ...record, id: record.id || uuidv4() };
-  writeSettingsFile('inbox_messages', [saved, ...existing]);
-  return saved;
+  throw new Error('MySQL database is not connected.');
 }
 
 async function readInboxMessages(): Promise<any[]> {
@@ -1544,11 +1469,7 @@ async function readInboxMessages(): Promise<any[]> {
     return rows.map(mapInboxRowToMessage);
   }
 
-  const fileData = readSettingsFile();
-  const localInbox = Array.isArray(fileData['inbox_messages']) ? fileData['inbox_messages'] : [];
-  return [...localInbox].sort(
-    (a, b) => new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime()
-  );
+  return [];
 }
 
 // GET /api/inbox - Retrieve all inbox messages (Career Resumes + Newsletter Subscriptions)
@@ -1669,17 +1590,7 @@ apiRouter.patch('/inbox/:id', async (req: Request, res: Response) => {
       return res.json({ success: true, data: rows.length > 0 ? mapInboxRowToMessage(rows[0]) : null });
     }
 
-    const existing = await readInboxMessages();
-    let updatedRecord: any = null;
-    const updatedList = existing.map((item) => {
-      if (item.id === id) {
-        updatedRecord = { ...item, ...updates, updatedAt: new Date().toISOString() };
-        return updatedRecord;
-      }
-      return item;
-    });
-    writeSettingsFile('inbox_messages', updatedList);
-    res.json({ success: true, data: updatedRecord });
+    return res.status(503).json({ error: 'MySQL database is not connected.' });
   } catch (err: any) {
     res.status(500).json({ error: err.message });
   }
@@ -1716,24 +1627,7 @@ apiRouter.post('/inbox/batch', async (req: Request, res: Response) => {
       return res.json({ success: true, data: updatedList });
     }
 
-    const idSet = new Set(ids);
-    const existing = await readInboxMessages();
-    let updatedList: any[] = [];
-    if (action === 'delete') {
-      updatedList = existing.filter((item) => !idSet.has(item.id));
-    } else if (action === 'mark_read') {
-      updatedList = existing.map((item) =>
-        idSet.has(item.id) ? { ...item, isRead: true, status: item.status === 'unread' ? 'read' : item.status } : item
-      );
-    } else if (action === 'mark_unread') {
-      updatedList = existing.map((item) =>
-        idSet.has(item.id) ? { ...item, isRead: false, status: 'unread' } : item
-      );
-    } else {
-      updatedList = existing;
-    }
-    writeSettingsFile('inbox_messages', updatedList);
-    res.json({ success: true, data: updatedList });
+    return res.status(503).json({ error: 'MySQL database is not connected.' });
   } catch (err: any) {
     res.status(500).json({ error: err.message });
   }
@@ -1749,9 +1643,7 @@ apiRouter.delete('/inbox/:id', async (req: Request, res: Response) => {
       return res.json({ success: true });
     }
 
-    const existing = await readInboxMessages();
-    writeSettingsFile('inbox_messages', existing.filter((item) => item.id !== id));
-    res.json({ success: true });
+    return res.status(503).json({ error: 'MySQL database is not connected.' });
   } catch (err: any) {
     res.status(500).json({ error: err.message });
   }
