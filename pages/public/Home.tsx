@@ -57,7 +57,7 @@ type MenuMode = 'all' | 'story' | 'contact' | 'products';
 
 import { useAuth } from '../../lib/AuthContext';
 
-const LOGO_URL = "https://hxfftpvzumcvtnzbpegb.supabase.co/storage/v1/object/public/generals/Red%20Full%20Logo.png";
+const LOGO_URL = "/assets/aistudio/Meadow_Full_Logo_a6cde55f.png";
 const BANNERS = [
   "https://hxfftpvzumcvtnzbpegb.supabase.co/storage/v1/object/public/generals/banner_1.png",
   "https://hxfftpvzumcvtnzbpegb.supabase.co/storage/v1/object/public/generals/banner_2.jpg"
@@ -1159,24 +1159,24 @@ const Home: React.FC = () => {
       </section>
 
       {/* PRE-BUILT SYSTEMS Section */}
-      <section className="bg-white py-12 md:py-16 border-t border-slate-100 font-['Arial',sans-serif] text-left">
+      <section className="bg-white py-12 md:py-16 border-t border-slate-100 font-sans text-left">
         <div className="max-w-[1440px] mx-auto px-4 md:px-10 text-left">
           {/* Header */}
           <div className="flex flex-col md:flex-row md:items-end justify-between mb-8 md:mb-10 gap-4 text-left">
             <div className="text-left">
-              <span className="text-xs md:text-sm font-['Arial',sans-serif] font-bold uppercase tracking-[0.2em] text-[#e11d48] block mb-2 text-left">
+              <span className="text-xs md:text-sm font-bold uppercase tracking-[0.2em] text-[#e11d48] block mb-2 text-left">
                 MEADOW PC BUILDS
               </span>
-              <h2 className="text-3xl md:text-5xl font-['Arial',sans-serif] font-bold text-slate-900 tracking-tight leading-tight text-left">
+              <h2 className="text-3xl md:text-5xl font-bold text-slate-900 tracking-tight leading-tight text-left">
                 Pre-built PC packages
               </h2>
-              <p className="text-sm md:text-base font-['Arial',sans-serif] font-normal text-slate-500 mt-1.5 text-left">
+              <p className="text-sm md:text-base font-normal text-slate-500 mt-1.5 text-left">
                 Compare key specs and find a build for your budget.
               </p>
             </div>
             <Link 
               to="/prebuilt" 
-              className="inline-flex items-center gap-1.5 text-sm md:text-base font-['Arial',sans-serif] font-bold text-slate-900 hover:text-rose-600 transition-colors group/view-all shrink-0 self-start md:self-auto text-left"
+              className="inline-flex items-center gap-1.5 text-sm md:text-base font-bold text-slate-900 hover:text-rose-600 transition-colors group/view-all shrink-0 self-start md:self-auto text-left"
             >
               <span>View All PC Builds</span>
               <ArrowRight size={18} className="group-hover/view-all:translate-x-1 transition-transform" />
@@ -1201,39 +1201,39 @@ const Home: React.FC = () => {
                   </div>
 
                   {/* Title and Tagline */}
-                  <h3 className="text-xl md:text-2xl font-['Arial',sans-serif] font-bold text-slate-900 tracking-tight text-left">
+                  <h3 className="text-xl md:text-2xl font-bold text-slate-900 tracking-tight text-left">
                     {item.title}
                   </h3>
-                  <p className="text-xs md:text-sm font-['Arial',sans-serif] font-normal text-slate-500 mt-1 mb-5 text-left">
+                  <p className="text-xs md:text-sm font-normal text-slate-500 mt-1 mb-5 text-left">
                     {item.tagline}
                   </p>
 
                   {/* CPU / GPU Specs */}
                   <div className="space-y-2 mb-4 text-left">
                     <div className="flex items-center text-xs md:text-sm text-left">
-                      <span className="w-12 text-slate-400 font-['Arial',sans-serif] font-normal tracking-wider text-left">CPU</span>
-                      <span className="text-slate-800 font-['Arial',sans-serif] font-normal text-left">{item.cpu}</span>
+                      <span className="w-12 text-slate-400 font-normal tracking-wider text-left">CPU</span>
+                      <span className="text-slate-800 font-normal text-left">{item.cpu}</span>
                     </div>
                     <div className="flex items-center text-xs md:text-sm text-left">
-                      <span className="w-12 text-slate-400 font-['Arial',sans-serif] font-normal tracking-wider text-left">GPU</span>
-                      <span className="text-slate-800 font-['Arial',sans-serif] font-normal text-left">{item.gpu}</span>
+                      <span className="w-12 text-slate-400 font-normal tracking-wider text-left">GPU</span>
+                      <span className="text-slate-800 font-normal text-left">{item.gpu}</span>
                     </div>
                   </div>
 
                   {/* RAM & SSD */}
-                  <div className="text-xs md:text-sm text-slate-700 font-['Arial',sans-serif] font-normal pt-3.5 pb-4 border-t border-slate-100 text-left">
+                  <div className="text-xs md:text-sm text-slate-700 font-normal pt-3.5 pb-4 border-t border-slate-100 text-left">
                     <span className="text-left">{item.ram} · {item.ssd}</span>
                   </div>
                 </div>
 
                 {/* Price and CTA Button */}
                 <div className="mt-2 text-left">
-                  <div className="text-2xl md:text-3xl font-['Arial',sans-serif] font-bold text-slate-900 tracking-tight mb-5 text-left">
+                  <div className="text-2xl md:text-3xl font-bold text-slate-900 tracking-tight mb-5 text-left">
                     {item.price}
                   </div>
                   <Link
                     to={item.link}
-                    className="w-full py-3.5 px-4 bg-[#0d1527] hover:bg-slate-900 active:scale-[0.99] text-white font-['Arial',sans-serif] font-bold text-sm rounded-xl flex items-center justify-center gap-2 transition-all shadow-sm group/btn"
+                    className="w-full py-3.5 px-4 bg-[#0d1527] hover:bg-slate-900 active:scale-[0.99] text-white font-bold text-sm rounded-xl flex items-center justify-center gap-2 transition-all shadow-sm group/btn"
                   >
                     <span>View Build</span>
                     <ArrowRight size={16} className="group-hover/btn:translate-x-1 transition-transform" />

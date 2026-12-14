@@ -50,8 +50,7 @@ import Breadcrumbs from "../../components/Breadcrumbs";
 import WaveGradient from "../../components/WaveGradient";
 import { supabase } from "../../lib/supabase";
 
-const LOGO_URL =
-  "https://hxfftpvzumcvtnzbpegb.supabase.co/storage/v1/object/public/generals/White%20Full%20Logo.png";
+const LOGO_URL = "/assets/aistudio/Meadow_Full_Logo_a6cde55f.png";
 
 interface BuildItem {
   id: string;
@@ -948,7 +947,7 @@ const PCBuilder: React.FC = () => {
               <div key={zIdx} className="space-y-6">
                 <div className="flex items-center gap-4 px-4">
                   <div className="w-1.5 h-1.5 rounded-full bg-rose-500 animate-pulse"></div>
-                  <h3 className="font-serif text-2xl font-light tracking-wide text-white/60">
+                  <h3 className="text-2xl font-bold tracking-wide text-white/80">
                     {zone.group}
                   </h3>
                 </div>

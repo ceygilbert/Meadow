@@ -42,7 +42,7 @@ import StudioNavbar from '../../components/StudioNavbar';
 import WaveGradient from '../../components/WaveGradient';
 import Footer from '../../components/Footer';
 
-const LOGO_URL = "https://hxfftpvzumcvtnzbpegb.supabase.co/storage/v1/object/public/generals/White%20Full%20Logo.png";
+const LOGO_URL = "/assets/aistudio/Meadow_Full_Logo_a6cde55f.png";
 
 const Customised: React.FC = () => {
   const location = useLocation();

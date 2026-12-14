@@ -334,7 +334,7 @@ const Career: React.FC = () => {
             transition={{ duration: 0.55 }}
             className="lg:col-span-5"
           >
-            <h1 className="text-[2.5rem] sm:text-[3.25rem] md:text-[3.75rem] font-normal text-[#1E2D2F] tracking-[-0.025em] leading-[1.12] text-balance">
+            <h1 className="text-[2.5rem] sm:text-[3.25rem] md:text-[3.75rem] font-bold text-[#1E2D2F] tracking-[-0.025em] leading-[1.12] text-balance">
               Careers with
               <br />
               Meadow
@@ -414,7 +414,7 @@ const Career: React.FC = () => {
                   <span className="w-9 h-9 rounded-full border border-[#1E2D2F]/60 flex items-center justify-center text-sm font-normal tabular-nums shrink-0">
                     {benefit.number}
                   </span>
-                  <h2 className="text-3xl sm:text-4xl md:text-[2.75rem] font-normal tracking-[-0.02em] leading-[1.15] text-[#1E2D2F]">
+                  <h2 className="text-3xl sm:text-4xl md:text-[2.75rem] font-bold tracking-[-0.02em] leading-[1.15] text-[#1E2D2F]">
                     {benefit.title}
                   </h2>
                 </div>
@@ -491,7 +491,7 @@ const Career: React.FC = () => {
                 <div>
                   <h2
                     id="career-modal-title"
-                    className="text-xl sm:text-2xl font-semibold text-[#1E2D2F] tracking-tight"
+                    className="text-xl sm:text-2xl font-bold text-[#1E2D2F] tracking-tight"
                   >
                     Send Us Your Application
                   </h2>
@@ -526,7 +526,7 @@ const Career: React.FC = () => {
                       </div>
 
                       <div className="space-y-2 max-w-md mx-auto">
-                        <h3 className="text-xl font-semibold text-[#1E2D2F]">
+                        <h3 className="text-xl font-bold text-[#1E2D2F]">
                           Thank You for Applying
                         </h3>
                         <p className="text-sm text-slate-600 leading-relaxed">

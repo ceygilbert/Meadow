@@ -1037,7 +1037,7 @@ const ProductDetails: React.FC = () => {
                             <Cpu size={14} className="text-red-600" />
                             Hardware Architecture
                           </div>
-                          <h2 className="text-xl md:text-3xl font-normal text-slate-900 tracking-tight flex items-center gap-3">
+                          <h2 className="text-xl md:text-3xl font-bold text-slate-900 tracking-tight flex items-center gap-3">
                             <span className="w-2.5 h-6 md:h-8 bg-red-600 rounded-full inline-block shrink-0"></span>
                             System Specification
                           </h2>
@@ -1059,7 +1059,7 @@ const ProductDetails: React.FC = () => {
                                 <div className="w-11 h-11 rounded-xl bg-red-50 text-red-600 flex items-center justify-center group-hover:bg-red-600 group-hover:text-white transition-colors duration-300 shrink-0">
                                   <Cpu size={22} />
                                 </div>
-                                <span className="text-red-600 font-normal text-lg md:text-2xl tracking-tight">Processor</span>
+                                <span className="text-red-600 font-bold text-lg md:text-2xl tracking-tight">Processor</span>
                               </div>
                               <p className="text-slate-900 font-bold text-sm md:text-base leading-snug">{sysProcessor}</p>
                             </div>
@@ -1075,7 +1075,7 @@ const ProductDetails: React.FC = () => {
                                 <div className="w-11 h-11 rounded-xl bg-red-50 text-red-600 flex items-center justify-center group-hover:bg-red-600 group-hover:text-white transition-colors duration-300 shrink-0">
                                   <Monitor size={22} />
                                 </div>
-                                <span className="text-red-600 font-normal text-lg md:text-2xl tracking-tight">Graphics</span>
+                                <span className="text-red-600 font-bold text-lg md:text-2xl tracking-tight">Graphics</span>
                               </div>
                               <p className="text-slate-900 font-bold text-sm md:text-base leading-snug">{sysGraphics}</p>
                             </div>
@@ -1091,7 +1091,7 @@ const ProductDetails: React.FC = () => {
                                 <div className="w-11 h-11 rounded-xl bg-red-50 text-red-600 flex items-center justify-center group-hover:bg-red-600 group-hover:text-white transition-colors duration-300 shrink-0">
                                   <Maximize size={22} />
                                 </div>
-                                <span className="text-red-600 font-normal text-lg md:text-2xl tracking-tight">Display</span>
+                                <span className="text-red-600 font-bold text-lg md:text-2xl tracking-tight">Display</span>
                               </div>
                               <p className="text-slate-900 font-bold text-xs md:text-sm leading-relaxed">{sysDisplay}</p>
                             </div>
@@ -1107,7 +1107,7 @@ const ProductDetails: React.FC = () => {
                                 <div className="w-11 h-11 rounded-xl bg-red-50 text-red-600 flex items-center justify-center group-hover:bg-red-600 group-hover:text-white transition-colors duration-300 shrink-0">
                                   <HardDrive size={22} />
                                 </div>
-                                <span className="text-red-600 font-normal text-lg md:text-2xl tracking-tight">Memory</span>
+                                <span className="text-red-600 font-bold text-lg md:text-2xl tracking-tight">Memory</span>
                               </div>
                               <p className="text-slate-900 font-bold text-sm md:text-base leading-snug">{sysMemory}</p>
                             </div>
@@ -1123,7 +1123,7 @@ const ProductDetails: React.FC = () => {
                                 <div className="w-11 h-11 rounded-xl bg-red-50 text-red-600 flex items-center justify-center group-hover:bg-red-600 group-hover:text-white transition-colors duration-300 shrink-0">
                                   <Database size={22} />
                                 </div>
-                                <span className="text-red-600 font-normal text-lg md:text-2xl tracking-tight">Storage</span>
+                                <span className="text-red-600 font-bold text-lg md:text-2xl tracking-tight">Storage</span>
                               </div>
                               <p className="text-slate-900 font-bold text-sm md:text-base leading-snug">{sysStorage}</p>
                             </div>
@@ -1139,7 +1139,7 @@ const ProductDetails: React.FC = () => {
                                 <div className="w-11 h-11 rounded-xl bg-red-50 text-red-600 flex items-center justify-center group-hover:bg-red-600 group-hover:text-white transition-colors duration-300 shrink-0">
                                   <Shield size={22} />
                                 </div>
-                                <span className="text-red-600 font-normal text-lg md:text-2xl tracking-tight">Security</span>
+                                <span className="text-red-600 font-bold text-lg md:text-2xl tracking-tight">Security</span>
                               </div>
                               <p className="text-slate-900 font-bold text-sm md:text-base leading-snug">{sysSecurity}</p>
                             </div>
@@ -1155,7 +1155,7 @@ const ProductDetails: React.FC = () => {
                     <div className="bg-white rounded-2xl p-6 md:p-8 shadow-sm border border-slate-200/80">
                       <div className="flex items-center gap-3 pb-4 border-b border-slate-100 mb-6">
                         <span className="w-2.5 h-6 md:h-8 bg-red-600 rounded-full inline-block shrink-0"></span>
-                        <h3 className="text-xl md:text-3xl font-normal text-slate-900 tracking-tight">Additional Information</h3>
+                        <h3 className="text-xl md:text-3xl font-bold text-slate-900 tracking-tight">Additional Information</h3>
                       </div>
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                         {addOS && (
@@ -1196,7 +1196,7 @@ const ProductDetails: React.FC = () => {
                     <div>
                       <div className="flex items-center gap-3 pb-4 border-b border-slate-100 mb-6">
                         <span className="w-2.5 h-6 md:h-8 bg-red-600 rounded-full inline-block shrink-0"></span>
-                        <h3 className="text-xl md:text-3xl font-normal text-slate-900 tracking-tight">Feature Specification</h3>
+                        <h3 className="text-xl md:text-3xl font-bold text-slate-900 tracking-tight">Feature Specification</h3>
                       </div>
                       <div className="space-y-5">
                         {featWeight && (

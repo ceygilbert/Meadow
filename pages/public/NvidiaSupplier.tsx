@@ -2,7 +2,6 @@ import React, { useEffect, useState, useMemo } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   Laptop,
-  Cpu,
   Image as ImageIcon,
   Loader2,
 } from 'lucide-react';
@@ -16,34 +15,13 @@ import { useAuth } from '../../lib/AuthContext';
 import { useCart } from '../../lib/CartContext';
 import { useNvidiaSupplierConfig } from '../../lib/nvidiaSupplierConfig';
 
-const RED_LOGO_URL =
-  'https://hxfftpvzumcvtnzbpegb.supabase.co/storage/v1/object/public/generals/Red%20Full%20Logo.png';
-const WHITE_LOGO_URL =
-  'https://hxfftpvzumcvtnzbpegb.supabase.co/storage/v1/object/public/generals/White%20Full%20Logo.png';
+const RED_LOGO_URL = '/assets/aistudio/Meadow_Full_Logo_a6cde55f.png';
+const WHITE_LOGO_URL = '/assets/aistudio/Meadow_Full_Logo__White__51de8500.png';
+const NVIDIA_LIGHT_LOGO_URL = '/assets/aistudio/nvidia-logo-horiz-light.png';
+const NVIDIA_DARK_LOGO_URL = '/assets/aistudio/nvidia-logo-horiz-wht-16x9_b4937f65.png';
 
 const isNvidiaBrand = (brand: Brand): boolean => {
   return (brand.name || '').trim().toLowerCase() === 'nvidia';
-};
-
-const NvidiaBrandLockup: React.FC<{ variant: 'light' | 'dark' }> = ({ variant }) => {
-  const isDark = variant === 'dark';
-  return (
-    <div className="inline-flex items-center gap-2.5 select-none">
-      <span
-        className="w-8 h-6 bg-[#76B900] inline-flex items-center justify-center rounded-[2px] shrink-0"
-        aria-hidden="true"
-      >
-        <Cpu size={15} className="text-black" strokeWidth={2.5} />
-      </span>
-      <span
-        className={`text-xl font-black tracking-[0.04em] leading-none ${
-          isDark ? 'text-white' : 'text-black'
-        }`}
-      >
-        NVIDIA
-      </span>
-    </div>
-  );
 };
 
 const NvidiaSupplierPage: React.FC = () => {
@@ -228,15 +206,22 @@ const NvidiaSupplierPage: React.FC = () => {
               )}
 
               {/* Partner + NVIDIA Co-Branding Row */}
-              <div className="mt-[30px] flex flex-wrap items-center gap-6">
+              <div className="mt-[30px] flex flex-wrap items-center gap-6 sm:gap-8">
+                <div className="relative w-[122px] h-[40px] overflow-hidden shrink-0">
+                  <img
+                    src={RED_LOGO_URL}
+                    alt="Meadow Computer"
+                    referrerPolicy="no-referrer"
+                    className="absolute -left-[5px] -top-[73px] w-[130px] h-[174px] max-w-none select-none"
+                  />
+                </div>
+                <span className="h-9 w-px bg-neutral-200 shrink-0" aria-hidden="true" />
                 <img
-                  src={RED_LOGO_URL}
-                  alt="Meadow Computer"
+                  src={NVIDIA_LIGHT_LOGO_URL}
+                  alt="NVIDIA"
                   referrerPolicy="no-referrer"
-                  className="h-24 w-auto object-contain"
+                  className="h-[36px] w-auto object-contain select-none shrink-0"
                 />
-                <span className="h-8 w-px bg-neutral-200" aria-hidden="true" />
-                <NvidiaBrandLockup variant="light" />
               </div>
             </div>
           </div>
@@ -355,15 +340,24 @@ const NvidiaSupplierPage: React.FC = () => {
           <hr className="mt-[60px] border-0 border-t border-white/25" />
 
           {/* 60px spacing -> Centered Partner + NVIDIA Logo Lockup */}
-          <div className="mt-[60px] flex flex-wrap items-center justify-center gap-6">
-            <img
-              src={WHITE_LOGO_URL}
-              alt="Meadow Computer"
-              referrerPolicy="no-referrer"
-              className="h-32 w-auto object-contain"
-            />
-            <span className="h-9 w-px bg-white/25" aria-hidden="true" />
-            <NvidiaBrandLockup variant="dark" />
+          <div className="mt-[60px] flex flex-wrap items-center justify-center gap-6 sm:gap-8">
+            <div className="relative w-[122px] h-[40px] overflow-hidden shrink-0">
+              <img
+                src={WHITE_LOGO_URL}
+                alt="Meadow Computer"
+                referrerPolicy="no-referrer"
+                className="absolute -left-[5px] -top-[73px] w-[130px] h-[174px] max-w-none select-none"
+              />
+            </div>
+            <span className="h-9 w-px bg-white/25 shrink-0" aria-hidden="true" />
+            <div className="relative w-[194px] h-[40px] overflow-hidden shrink-0">
+              <img
+                src={NVIDIA_DARK_LOGO_URL}
+                alt="NVIDIA"
+                referrerPolicy="no-referrer"
+                className="absolute -left-[36px] -top-[55px] w-[266px] h-[150px] max-w-none select-none"
+              />
+            </div>
           </div>
 
           {/* 30px spacing -> Legal Disclaimer */}

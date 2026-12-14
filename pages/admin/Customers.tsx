@@ -280,7 +280,7 @@ const Customers: React.FC = () => {
                 <button onClick={() => setIsEditing(false)} className="p-2 -ml-2 text-slate-400 hover:text-slate-900 rounded-full transition-colors">
                   <ArrowRight size={20} className="rotate-180" />
                 </button>
-                <h3 className="text-lg font-semibold text-slate-900">{currentUser.id ? 'Edit Customer' : 'Add Customer'}</h3>
+                <h3 className="text-lg font-bold text-slate-900">{currentUser.id ? 'Edit Customer' : 'Add Customer'}</h3>
               </div>
               <div className="flex items-center gap-3">
                 <button type="button" onClick={() => setIsEditing(false)} className="px-5 py-2.5 bg-white border border-slate-200 text-slate-700 font-medium rounded-full hover:bg-slate-50 transition-colors text-sm">
@@ -295,7 +295,7 @@ const Customers: React.FC = () => {
             
             <form id="customer-form" onSubmit={handleSave} className="flex-1 overflow-y-auto p-6 md:p-8 space-y-6">
               <div className="bg-white p-6 md:p-8 rounded-2xl border border-slate-200 shadow-sm space-y-6">
-                <h4 className="text-lg font-semibold text-slate-900">Customer Details</h4>
+                <h4 className="text-lg font-bold text-slate-900">Customer Details</h4>
                 
                 {!currentUser.id ? (
                   <>
@@ -396,7 +396,7 @@ const Customers: React.FC = () => {
              <div className="flex-1 overflow-y-auto p-8 grid grid-cols-1 lg:grid-cols-3 gap-8">
                 <div className="space-y-6">
                    <div className="bg-slate-50 rounded-2xl p-6 border border-slate-100">
-                      <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-500 mb-6">Account Details</h4>
+                      <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500 mb-6">Account Details</h4>
                       <div className="space-y-4">
                         <div className="flex items-center gap-3 text-sm">
                            <Mail size={16} className="text-slate-400" />
@@ -414,7 +414,7 @@ const Customers: React.FC = () => {
                    </div>
 
                    <div className="bg-slate-900 rounded-2xl p-8 text-white shadow-xl">
-                      <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-6">Lifetime Value</h4>
+                      <h4 className="text-xs font-bold uppercase tracking-wider text-slate-400 mb-6">Lifetime Value</h4>
                       <div className="flex items-end gap-2">
                          <span className="text-3xl font-bold">RM{selectedCustomer.total_spent?.toLocaleString()}</span>
                          <span className="text-slate-400 text-xs font-medium mb-1.5">Total Spent</span>
@@ -436,7 +436,7 @@ const Customers: React.FC = () => {
                 </div>
 
                 <div className="lg:col-span-2 space-y-6">
-                   <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-500 flex items-center gap-2">
+                   <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500 flex items-center gap-2">
                      <ShoppingBag size={14} /> Transaction History
                    </h4>
                    

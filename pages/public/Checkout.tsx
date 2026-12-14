@@ -38,7 +38,7 @@ import {
 import { getStripeClient, DEFAULT_STRIPE_PUBLISHABLE_KEY, DEFAULT_STRIPE_CHECKOUT_URL, redirectToStripeCheckout } from '../../lib/stripe';
 import { useAuth } from '../../lib/AuthContext';
 
-const LOGO_URL = "https://hxfftpvzumcvtnzbpegb.supabase.co/storage/v1/object/public/generals/White%20Full%20Logo.png";
+const LOGO_URL = "/assets/aistudio/Meadow_Full_Logo_a6cde55f.png";
 
 const ICON_MAP: Record<string, any> = {
   promotion: <TicketPercent size={24} />,
@@ -302,7 +302,7 @@ const Checkout: React.FC = () => {
             <div className="w-8 h-8 rounded-lg bg-white/5 border border-white/10 flex items-center justify-center text-white/50 group-hover:text-rose-500 group-hover:border-rose-600 transition-all">
                <ArrowLeft size={15} />
             </div>
-            <img src={LOGO_URL} className="h-8 sm:h-10 w-auto opacity-90" alt="Meadow" />
+            <img src={LOGO_URL} className="h-8 sm:h-10 w-auto brightness-0 invert opacity-90" alt="Meadow" />
           </Link>
           <div className="hidden sm:block w-px h-6 bg-white/10"></div>
           <p className="hidden sm:block text-[11px] font-bold uppercase tracking-wider text-white/40">PC Builder Checkout</p>
@@ -756,7 +756,7 @@ const Checkout: React.FC = () => {
       {/* Footer Minimal */}
       <footer className="relative z-10 px-8 md:px-16 py-12 border-t border-white/5 mt-16">
          <div className="max-w-[1600px] mx-auto flex flex-col md:flex-row items-center justify-between gap-6">
-            <img src={LOGO_URL} className="h-7 opacity-30 grayscale" alt="Meadow" />
+            <img src={LOGO_URL} className="h-7 brightness-0 invert opacity-30" alt="Meadow" />
             <p className="text-[11px] font-medium text-white/30">
                © {new Date().getFullYear()} Meadow IT Distribution
             </p>

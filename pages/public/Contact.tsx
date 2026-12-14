@@ -20,7 +20,7 @@ import Footer from '../../components/Footer';
 import FloatingWhatsApp from '../../components/FloatingWhatsApp';
 import { useAuth } from '../../lib/AuthContext';
 
-const LOGO_URL = "https://hxfftpvzumcvtnzbpegb.supabase.co/storage/v1/object/public/generals/Red%20Full%20Logo.png";
+const LOGO_URL = "/assets/aistudio/Meadow_Full_Logo_a6cde55f.png";
 
 const XHS_ICON = (props: any) => (
   <svg viewBox="0 0 24 24" fill="currentColor" {...props}>

@@ -5,7 +5,7 @@ import { motion } from 'motion/react';
 import { supabase } from '../../lib/supabase';
 import { useAuth } from '../../lib/AuthContext';
 
-const LOGO_URL = "https://hxfftpvzumcvtnzbpegb.supabase.co/storage/v1/object/public/generals/Red%20Full%20Logo.png";
+const LOGO_URL = "/assets/aistudio/Meadow_Full_Logo_a6cde55f.png";
 
 // SVG Wireframe Hexagon helper component
 const WireframeHexagon: React.FC<{ className?: string; size?: number }> = ({ className = '', size = 64 }) => (

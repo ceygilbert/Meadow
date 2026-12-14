@@ -8,7 +8,7 @@ import {
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 
-const LOGO_URL = "https://hxfftpvzumcvtnzbpegb.supabase.co/storage/v1/object/public/generals/White%20Full%20Logo.png";
+const LOGO_URL = "/assets/aistudio/Meadow_Full_Logo_a6cde55f.png";
 
 interface StudioNavbarProps {
   showReset?: boolean;
@@ -34,7 +34,7 @@ const StudioNavbar: React.FC<StudioNavbarProps> = ({ showReset, onReset }) => {
           <Link to="/" className="group flex items-center gap-10">
             <img 
               src={LOGO_URL} 
-              className={`w-auto transition-all duration-500 group-hover:opacity-80 ${scrolled ? 'h-10 md:h-16' : 'h-16 md:h-24'}`} 
+              className={`w-auto brightness-0 invert transition-all duration-500 group-hover:opacity-80 ${scrolled ? 'h-10 md:h-16' : 'h-16 md:h-24'}`} 
               alt="Meadow" 
             />
           </Link>

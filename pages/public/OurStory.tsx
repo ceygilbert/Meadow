@@ -30,7 +30,7 @@ interface CartItem {
 import { useAuth } from '../../lib/AuthContext';
 import { useCart } from '../../lib/CartContext';
 
-const LOGO_URL = "https://hxfftpvzumcvtnzbpegb.supabase.co/storage/v1/object/public/generals/Red%20Full%20Logo.png";
+const LOGO_URL = "/assets/aistudio/Meadow_Full_Logo_a6cde55f.png";
 
 const OurStory: React.FC = () => {
   const navigate = useNavigate();
@@ -206,7 +206,7 @@ const OurStory: React.FC = () => {
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-24">
            <div className="lg:col-span-2">
               <h2 className="text-[10px] font-black uppercase tracking-[0.4em] text-[#666] mb-12">{storySettings.foundations_eyebrow || 'Foundations'}</h2>
-              <h3 className="text-3xl md:text-4xl font-light text-[#333] leading-snug mb-16 max-w-3xl">
+              <h3 className="text-3xl md:text-4xl font-bold text-[#333] leading-snug mb-16 max-w-3xl">
                 {storySettings.foundations_title || 'We help every customer choose the right products with genuine advice and the right value for their needs.'}
               </h3>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-16">
@@ -251,7 +251,7 @@ const OurStory: React.FC = () => {
               </div>
               <div className="order-1 lg:order-2 max-w-xl">
                  <span className="text-[10px] font-black uppercase tracking-[0.4em] text-[#666] mb-8 block">{storySettings.locations_eyebrow || 'Distribution'}</span>
-                 <h2 className="text-3xl md:text-5xl font-light text-[#333] mb-12 leading-tight">
+                 <h2 className="text-3xl md:text-5xl font-bold text-[#333] mb-12 leading-tight">
                    {storySettings.locations_title || 'Our Locations'}
                  </h2>
                  <p className="text-sm md:text-lg text-[#666] leading-relaxed font-light mb-12">
@@ -279,7 +279,7 @@ const OurStory: React.FC = () => {
           
           {/* Main Title & Overview */}
           <div className="max-w-4xl mb-12">
-            <h2 className="text-3xl md:text-5xl font-light leading-tight mb-6">
+            <h2 className="text-3xl md:text-5xl font-bold leading-tight mb-6">
               {storySettings.awards_section_title || "We're Multi-Award Company."}
             </h2>
             <p className="text-sm md:text-lg text-white/70 leading-relaxed font-light mb-10 max-w-3xl">
@@ -295,7 +295,7 @@ const OurStory: React.FC = () => {
 
           {/* Subheading & Slider Nav Header */}
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8">
-            <h3 className="text-2xl md:text-3xl font-light text-white tracking-tight">
+            <h3 className="text-2xl md:text-3xl font-bold text-white tracking-tight">
               Multi-Award.
             </h3>
 

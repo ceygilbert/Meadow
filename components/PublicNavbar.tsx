@@ -46,7 +46,7 @@ interface PublicNavbarProps {
   scrolled: boolean;
 }
 
-const LOGO_URL = "https://hxfftpvzumcvtnzbpegb.supabase.co/storage/v1/object/public/generals/Red%20Full%20Logo.png";
+const LOGO_URL = "/assets/aistudio/Meadow_Full_Logo_a6cde55f.png";
 
 const CATEGORY_ICONS: Record<string, React.ReactNode> = {
   'laptop': <Laptop size={18} />,
@@ -315,7 +315,7 @@ const PublicNavbar: React.FC<PublicNavbarProps> = ({
               <div className="relative py-1 group/trigger">
                 <button 
                   onClick={() => toggleDesktopMenu('categories')}
-                  className={`text-xs lg:text-sm font-nav uppercase tracking-[0.2em] transition-all flex items-center gap-1 ${activeMenu === 'categories' ? 'text-blue-600 font-bold' : 'text-slate-500 hover:text-slate-900'}`}
+                  className={`text-xs lg:text-sm font-nav font-bold uppercase tracking-[0.2em] transition-all flex items-center gap-1 ${activeMenu === 'categories' ? 'text-blue-600' : 'text-slate-600 hover:text-slate-900'}`}
                 >
                   Categories
                   <ChevronDown size={14} className={`transition-transform duration-200 ${activeMenu === 'categories' ? 'rotate-180 text-blue-600' : 'text-slate-400'}`} />
@@ -325,7 +325,7 @@ const PublicNavbar: React.FC<PublicNavbarProps> = ({
               <div className="relative py-1 group/trigger">
                 <button 
                   onClick={() => toggleDesktopMenu('brands')}
-                  className={`text-xs lg:text-sm font-nav uppercase tracking-[0.2em] transition-all flex items-center gap-1 ${activeMenu === 'brands' ? 'text-blue-600 font-bold' : 'text-slate-500 hover:text-slate-900'}`}
+                  className={`text-xs lg:text-sm font-nav font-bold uppercase tracking-[0.2em] transition-all flex items-center gap-1 ${activeMenu === 'brands' ? 'text-blue-600' : 'text-slate-600 hover:text-slate-900'}`}
                 >
                   Brands
                   <ChevronDown size={14} className={`transition-transform duration-200 ${activeMenu === 'brands' ? 'rotate-180 text-blue-600' : 'text-slate-400'}`} />
@@ -337,7 +337,7 @@ const PublicNavbar: React.FC<PublicNavbarProps> = ({
                 disabled
                 aria-disabled="true"
                 tabIndex={-1}
-                className="px-5 lg:px-7 py-3 bg-slate-900 text-white text-[11px] lg:text-xs font-nav uppercase tracking-[0.25em] rounded-full transition-all shadow-md shadow-slate-900/20 flex items-center gap-2 shrink-0 opacity-50 cursor-not-allowed pointer-events-none select-none"
+                className="px-5 lg:px-7 py-3 bg-slate-900 text-white text-[11px] lg:text-xs font-nav font-bold uppercase tracking-[0.25em] rounded-full transition-all shadow-md shadow-slate-900/20 flex items-center gap-2 shrink-0 opacity-50 cursor-not-allowed pointer-events-none select-none"
               >
                 <Zap size={16} className="text-rose-400" />
                 Build Your Own PC

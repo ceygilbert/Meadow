@@ -33,7 +33,7 @@ import SidebarCart from '../../components/SidebarCart';
 import { supabase } from '../../lib/supabase';
 import { Product, Category, SubCategory, Brand, Profile, isProductPublished } from '../../types';
 
-const LOGO_URL = "https://hxfftpvzumcvtnzbpegb.supabase.co/storage/v1/object/public/generals/Red%20Full%20Logo.png";
+const LOGO_URL = "/assets/aistudio/Meadow_Full_Logo_a6cde55f.png";
 
 interface CartItem extends Product {
   quantity: number;

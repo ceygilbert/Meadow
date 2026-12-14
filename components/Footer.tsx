@@ -12,8 +12,8 @@ import {
 import { useFooterConfig } from '../lib/footerConfig';
 import { submitNewsletterSubscription } from '../services/inboxService';
 
-const RED_LOGO_URL = "https://hxfftpvzumcvtnzbpegb.supabase.co/storage/v1/object/public/generals/Red%20Full%20Logo.png";
-const WHITE_LOGO_URL = "https://hxfftpvzumcvtnzbpegb.supabase.co/storage/v1/object/public/generals/White%20Full%20Logo.png";
+const RED_LOGO_URL = "/assets/aistudio/Meadow_Full_Logo_a6cde55f.png";
+const WHITE_LOGO_URL = "/assets/aistudio/Meadow_Full_Logo_a6cde55f.png";
 
 interface FooterProps {
   theme?: 'light' | 'dark';
@@ -68,7 +68,7 @@ const Footer: React.FC<FooterProps> = ({ theme = 'light', className = '' }) => {
             <Link to="/">
               <img 
                 src={isDark ? WHITE_LOGO_URL : RED_LOGO_URL} 
-                className={isDark ? 'h-32 w-auto mb-6 object-contain opacity-90 hover:opacity-100 transition-opacity' : 'h-32 w-auto mb-6 object-contain'} 
+                className={isDark ? 'h-32 w-auto mb-6 object-contain brightness-0 invert opacity-90 hover:opacity-100 transition-opacity' : 'h-32 w-auto mb-6 object-contain'} 
                 alt="Meadow" 
               />
             </Link>
