@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import MeadowLoader from '../../components/MeadowLoader';
 import {
   TrendingUp,
   ShoppingBag,
@@ -112,11 +113,7 @@ const AdminDashboard: React.FC = () => {
   };
 
   if (loading) {
-    return (
-      <div className="flex justify-center py-24">
-        <Loader2 className="animate-spin text-slate-800" size={32} />
-      </div>
-    );
+    return <MeadowLoader fullScreen={false} />;
   }
 
   return (

@@ -51,6 +51,7 @@ import AdminLayout from './components/AdminLayout';
 import CustomerLayout from './components/CustomerLayout';
 import CustomerDashboard from './pages/customer/Dashboard';
 import FloatingWhatsApp from './components/FloatingWhatsApp';
+import MeadowLoader from './components/MeadowLoader';
 import { supabase, supabaseUrl, supabaseAnonKey } from './lib/supabase';
 import { Profile } from './types';
 
@@ -60,15 +61,7 @@ const AppContent: React.FC = () => {
   const { profile, loading, signOut, isAdmin, isCustomer } = useAuth();
 
   if (loading) {
-    return (
-      <div className="min-h-screen flex flex-col items-center justify-center bg-white gap-6">
-        <div className="w-16 h-16 border-4 border-slate-100 border-t-slate-900 rounded-full animate-spin"></div>
-        <div className="text-center">
-          <p className="text-slate-900 font-black uppercase tracking-[0.4em] text-[10px] mb-2">Meadow IT</p>
-          <p className="text-slate-400 font-bold uppercase tracking-widest text-[8px]">Verifying Identity & Roles...</p>
-        </div>
-      </div>
-    );
+    return <MeadowLoader />;
   }
 
   return (

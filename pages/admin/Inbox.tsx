@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
+import MeadowLoader from '../../components/MeadowLoader';
 import {
   Inbox as InboxIcon,
   Mail,
@@ -436,10 +437,7 @@ const AdminInbox: React.FC = () => {
           {/* Message Rows */}
           <div className="divide-y divide-slate-100 max-h-[620px] overflow-y-auto">
             {loading ? (
-              <div className="py-16 flex flex-col items-center justify-center gap-2 text-slate-400">
-                <Loader2 size={24} className="animate-spin text-slate-500" />
-                <p className="text-xs font-medium">Loading inbox from database...</p>
-              </div>
+              <MeadowLoader fullScreen={false} />
             ) : filteredMessages.length === 0 ? (
               <div className="py-16 px-6 text-center space-y-2">
                 <div className="w-11 h-11 rounded-full bg-slate-100 text-slate-400 flex items-center justify-center mx-auto">

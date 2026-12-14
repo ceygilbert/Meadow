@@ -30,10 +30,13 @@ import PublicNavbar from '../../components/PublicNavbar';
 import Breadcrumbs from '../../components/Breadcrumbs';
 import Footer from '../../components/Footer';
 import SidebarCart from '../../components/SidebarCart';
+import MeadowLoader from '../../components/MeadowLoader';
 import { supabase } from '../../lib/supabase';
 import { Product, Category, SubCategory, Brand, Profile, isProductPublished } from '../../types';
 
 const LOGO_URL = "/assets/aistudio/Meadow_Full_Logo_a6cde55f.png";
+const PREBUILT_CATEGORY_SLUG = 'pre-built-pc-packages';
+const PREBUILT_CATEGORY_NAME = 'Pre-Built PC Packages';
 
 interface CartItem extends Product {
   quantity: number;
@@ -149,7 +152,9 @@ const ProductListing: React.FC = () => {
           subcategories: p.subcategory_id ? subMap.get(p.subcategory_id) : undefined
         }));
 
-      if (categorySlug) {
+      if (categorySlug === PREBUILT_CATEGORY_SLUG) {
+        allData = allData.filter(p => Boolean(p.is_prebuilt));
+      } else if (categorySlug) {
         const matchedCat = categoriesData.find(c => c.slug === categorySlug);
         if (matchedCat) {
           allData = allData.filter(p => p.category_id === matchedCat.id);
@@ -171,6 +176,7 @@ const ProductListing: React.FC = () => {
     }
   };
 
+  const isPrebuiltCategory = categorySlug === PREBUILT_CATEGORY_SLUG;
   const currentCategory = categories.find(c => c.slug === categorySlug);
   const currentSubCategory = subCategories.find(s => s.slug === subcategorySlug);
 
@@ -227,12 +233,7 @@ const ProductListing: React.FC = () => {
   };
 
   if (loading) {
-    return (
-      <div className="min-h-screen flex flex-col items-center justify-center bg-white gap-6">
-        <Loader2 className="animate-spin text-slate-900" size={48} />
-        <p className="text-[11px] font-black uppercase tracking-[0.4em] text-slate-400">Syncing Inventory...</p>
-      </div>
-    );
+    return <MeadowLoader />;
   }
 
   return (
@@ -253,12 +254,18 @@ const ProductListing: React.FC = () => {
           <Breadcrumbs 
             className="mb-6 md:mb-8"
             items={[
-              ...(currentCategory ? [{ label: currentCategory.name, path: `/products?category=${currentCategory.slug}` }] : []),
+              ...(isPrebuiltCategory
+                ? [{ label: PREBUILT_CATEGORY_NAME, path: `/products?category=${PREBUILT_CATEGORY_SLUG}` }]
+                : currentCategory
+                  ? [{ label: currentCategory.name, path: `/products?category=${currentCategory.slug}` }]
+                  : []),
               ...(currentSubCategory ? [{ label: currentSubCategory.name }] : [])
             ]}
           />
           <h1 className="text-5xl md:text-7xl font-black text-slate-900 tracking-tighter uppercase leading-none">
-            {currentSubCategory?.name || currentCategory?.name || 'All Products'}
+            {isPrebuiltCategory
+              ? PREBUILT_CATEGORY_NAME
+              : (currentSubCategory?.name || currentCategory?.name || 'All Products')}
           </h1>
         </div>
 
@@ -301,6 +308,7 @@ const ProductListing: React.FC = () => {
                     className="w-full h-14 pl-4 pr-10 bg-white border border-slate-100 rounded-2xl text-xs font-bold focus:outline-none focus:ring-2 focus:ring-blue-500/20 appearance-none shadow-sm text-slate-700"
                   >
                     <option value="all">All Categories</option>
+                    <option value={PREBUILT_CATEGORY_SLUG}>{PREBUILT_CATEGORY_NAME}</option>
                     {categories.map(c => (
                       <option key={c.id} value={c.slug}>{c.name}</option>
                     ))}

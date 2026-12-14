@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import MeadowLoader from '../../components/MeadowLoader';
 import { 
   Save, 
   RotateCcw, 
@@ -200,14 +201,7 @@ const OurStorySettingsPage: React.FC = () => {
   };
 
   if (loading) {
-    return (
-      <div className="flex items-center justify-center min-h-[600px]">
-        <div className="flex flex-col items-center gap-4">
-          <div className="w-12 h-12 border-4 border-slate-900 border-t-transparent rounded-full animate-spin"></div>
-          <p className="text-xs font-bold uppercase tracking-widest text-slate-500">Loading Our Story Settings...</p>
-        </div>
-      </div>
-    );
+    return <MeadowLoader fullScreen={false} className="min-h-[600px]" />;
   }
 
   return (

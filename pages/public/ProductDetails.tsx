@@ -43,6 +43,7 @@ import { supabase } from '../../lib/supabase';
 import Breadcrumbs from '../../components/Breadcrumbs';
 import PublicNavbar from '../../components/PublicNavbar';
 import Footer from '../../components/Footer';
+import MeadowLoader from '../../components/MeadowLoader';
 import SidebarCart from '../../components/SidebarCart';
 import { useCart } from '../../lib/CartContext';
 import { useWishlist } from '../../lib/WishlistContext';
@@ -507,12 +508,7 @@ const ProductDetails: React.FC = () => {
   };
 
   if (loading) {
-    return (
-      <div className="min-h-screen flex flex-col items-center justify-center bg-white gap-6">
-        <Loader2 className="animate-spin text-slate-900" size={48} />
-        <p className="text-[11px] font-black uppercase tracking-[0.4em] text-slate-400">Loading Product Data...</p>
-      </div>
-    );
+    return <MeadowLoader />;
   }
 
   if (error || !product) {

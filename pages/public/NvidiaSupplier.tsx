@@ -9,6 +9,7 @@ import PublicNavbar from '../../components/PublicNavbar';
 import Breadcrumbs from '../../components/Breadcrumbs';
 import Footer from '../../components/Footer';
 import SidebarCart from '../../components/SidebarCart';
+import MeadowLoader from '../../components/MeadowLoader';
 import { supabase } from '../../lib/supabase';
 import { Product, Brand, isProductPublished } from '../../types';
 import { useAuth } from '../../lib/AuthContext';
@@ -241,12 +242,7 @@ const NvidiaSupplierPage: React.FC = () => {
           {/* 60px top spacing -> 3-Column Live NVIDIA Product Showcase */}
           <div className="mt-[60px]">
             {loadingProducts ? (
-              <div className="py-16 flex flex-col items-center justify-center gap-3">
-                <Loader2 size={32} className="animate-spin text-[#76B900]" />
-                <p className="text-xs font-semibold text-neutral-400">
-                  Loading NVIDIA products...
-                </p>
-              </div>
+              <MeadowLoader fullScreen={false} theme="dark" />
             ) : displayedProducts.length > 0 ? (
               <div className="grid grid-cols-1 md:grid-cols-3 gap-x-10 gap-y-14">
                 {displayedProducts.map((product) => {

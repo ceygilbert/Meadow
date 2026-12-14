@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import MeadowLoader from '../../components/MeadowLoader';
 import { 
   Save, 
   Plus, 
@@ -270,12 +271,7 @@ const HomePageSettingsPage: React.FC = () => {
   };
 
   if (loading) {
-    return (
-      <div className="flex flex-col items-center justify-center py-32 gap-4">
-        <RefreshCw className="animate-spin text-blue-600" size={40} />
-        <p className="text-slate-500 font-bold text-sm tracking-wider uppercase">Loading Home Page Configuration...</p>
-      </div>
-    );
+    return <MeadowLoader fullScreen={false} />;
   }
 
   const activeBanners = settings.banners.filter(b => b.is_active);

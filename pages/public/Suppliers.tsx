@@ -24,6 +24,7 @@ import PublicNavbar from '../../components/PublicNavbar';
 import Breadcrumbs from '../../components/Breadcrumbs';
 import Footer from '../../components/Footer';
 import SidebarCart from '../../components/SidebarCart';
+import MeadowLoader from '../../components/MeadowLoader';
 import { supabase } from '../../lib/supabase';
 import { Product, Category, Brand, Profile, isProductPublished } from '../../types';
 import { useAuth } from '../../lib/AuthContext';
@@ -394,12 +395,7 @@ const SuppliersPage: React.FC = () => {
         </div>
 
         {/* Loading State */}
-        {loading && (
-          <div className="py-28 flex flex-col items-center justify-center gap-4">
-            <Loader2 className="animate-spin text-[#c5161d]" size={40} />
-            <p className="text-xs font-black uppercase tracking-widest text-slate-400">Loading Supplier Products...</p>
-          </div>
-        )}
+        {loading && <MeadowLoader fullScreen={false} />}
 
         {/* Error State */}
         {error && !loading && (

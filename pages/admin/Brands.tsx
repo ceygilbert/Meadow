@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import MeadowLoader from '../../components/MeadowLoader';
 import { 
   Plus, 
   Search, 
@@ -241,10 +242,7 @@ const BrandManagement: React.FC = () => {
       </div>
 
       {loading ? (
-        <div className="flex flex-col items-center justify-center py-32 gap-3">
-          <Loader2 className="animate-spin text-slate-800" size={36} />
-          <p className="text-slate-400 font-semibold text-xs tracking-wider uppercase">Loading Brands...</p>
-        </div>
+        <MeadowLoader fullScreen={false} />
       ) : error ? (
         <div className="p-8 bg-red-50 text-red-600 rounded-2xl text-center border border-red-100 shadow-xs">
           <AlertCircle className="mx-auto mb-3" size={32} />

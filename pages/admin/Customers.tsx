@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import MeadowLoader from '../../components/MeadowLoader';
 import { Users, Search, Loader2, AlertCircle, Edit2, Trash2, Plus, X, ArrowRight, MoreHorizontal, Mail, Phone, MapPin, Eye, ShoppingBag } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import { Profile } from '../../types';
@@ -192,9 +193,7 @@ const Customers: React.FC = () => {
       )}
 
       {loading ? (
-        <div className="flex justify-center py-20">
-          <Loader2 className="animate-spin text-slate-800" size={32} />
-        </div>
+        <MeadowLoader fullScreen={false} />
       ) : (
         <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden">
           <div className="overflow-x-auto">

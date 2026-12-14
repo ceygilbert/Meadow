@@ -17,6 +17,7 @@ import { Link } from 'react-router-dom';
 import { supabase } from '../../lib/supabase';
 import { Profile, Order } from '../../types';
 import { useWishlist } from '../../lib/WishlistContext';
+import MeadowLoader from '../../components/MeadowLoader';
 
 const CustomerDashboard: React.FC = () => {
   const { wishlistCount, openWishlist } = useWishlist();
@@ -63,12 +64,7 @@ const CustomerDashboard: React.FC = () => {
   };
 
   if (loading) {
-    return (
-      <div className="h-full flex flex-col items-center justify-center gap-4">
-        <Loader2 className="animate-spin text-blue-600" size={32} />
-        <p className="text-[10px] font-black text-slate-400 uppercase tracking-[0.3em]">Calibrating User Session...</p>
-      </div>
-    );
+    return <MeadowLoader fullScreen={false} className="min-h-[60vh]" />;
   }
 
   return (

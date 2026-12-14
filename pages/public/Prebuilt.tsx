@@ -18,6 +18,7 @@ import {
 import StudioNavbar from '../../components/StudioNavbar';
 import Breadcrumbs from '../../components/Breadcrumbs';
 import WaveGradient from '../../components/WaveGradient';
+import MeadowLoader from '../../components/MeadowLoader';
 import { supabase } from '../../lib/supabase';
 import { isProductPublished } from '../../types';
 
@@ -238,9 +239,7 @@ const Prebuilt: React.FC = () => {
           </div>
           
           {loading ? (
-            <div className="py-20 text-center text-slate-400 text-sm font-medium">
-              Loading pre-built PC packages...
-            </div>
+            <MeadowLoader fullScreen={false} theme="dark" />
           ) : filteredPackages.length === 0 ? (
             <div className="py-20 text-center text-slate-400 text-sm font-medium">
               No pre-built PC packages are currently available in this category.

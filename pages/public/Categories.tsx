@@ -34,6 +34,7 @@ import {
 import PublicNavbar from '../../components/PublicNavbar';
 import Footer from '../../components/Footer';
 import SidebarCart from '../../components/SidebarCart';
+import MeadowLoader from '../../components/MeadowLoader';
 import { useCart } from '../../lib/CartContext';
 import { supabase } from '../../lib/supabase';
 import { Category, SubCategory, Profile, Product } from '../../types';
@@ -76,6 +77,7 @@ const Categories: React.FC = () => {
   const { user, profile } = useAuth();
   const [categories, setCategories] = useState<Category[]>([]);
   const [subCategories, setSubCategories] = useState<SubCategory[]>([]);
+  const [prebuiltCount, setPrebuiltCount] = useState<number>(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [selectedCategory, setSelectedCategory] = useState<Category | null>(null);
@@ -107,9 +109,10 @@ const Categories: React.FC = () => {
   const fetchData = async () => {
     setLoading(true);
     try {
-      const [catRes, subRes] = await Promise.all([
+      const [catRes, subRes, prebuiltRes] = await Promise.all([
         supabase.from('categories').select('*').order('name'),
-        supabase.from('subcategories').select('*').order('name')
+        supabase.from('subcategories').select('*').order('name'),
+        supabase.from('products').select('id,is_prebuilt').eq('is_prebuilt', true)
       ]);
 
       if (catRes.error) throw catRes.error;
@@ -120,6 +123,7 @@ const Categories: React.FC = () => {
         return name !== 'accessories' && name !== 'gadget' && name !== 'gadgets';
       }));
       setSubCategories(subRes.data || []);
+      setPrebuiltCount((prebuiltRes.data || []).length);
     } catch (err: any) {
       setError(err.message);
     } finally {
@@ -128,12 +132,7 @@ const Categories: React.FC = () => {
   };
 
   if (loading) {
-    return (
-      <div className="min-h-screen flex flex-col items-center justify-center bg-white gap-6">
-        <Loader2 className="animate-spin text-slate-900" size={48} />
-        <p className="text-[11px] font-black uppercase tracking-[0.4em] text-slate-400">Indexing Categories...</p>
-      </div>
-    );
+    return <MeadowLoader />;
   }
 
   const selectedCatSubcategories = selectedCategory 
@@ -164,6 +163,40 @@ const Categories: React.FC = () => {
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8 md:gap-12 animate-in fade-in slide-in-from-bottom duration-1000 delay-200">
+          {prebuiltCount > 0 && (
+            <div className="group flex flex-col">
+              <div
+                onClick={() => navigate('/products?category=pre-built-pc-packages')}
+                className="aspect-[4/5] bg-slate-50 rounded-2xl overflow-hidden relative border border-slate-100 transition-all duration-700 cursor-pointer shadow-xl group-hover:shadow-2xl group-hover:scale-[1.02]"
+              >
+                <img
+                  src="/assets/builds/level-1-amd.png"
+                  className="absolute inset-0 w-full h-full object-contain p-8 transition-all duration-[10s] group-hover:scale-110"
+                  alt="Pre-Built PC Packages"
+                />
+                <div className="absolute inset-0 bg-gradient-to-t from-slate-900 via-slate-900/20 to-transparent opacity-60 group-hover:opacity-80 transition-opacity"></div>
+
+                <div className="absolute top-8 left-8">
+                  <div className="w-12 h-12 md:w-16 md:h-16 rounded-2xl flex items-center justify-center text-white shadow-sm transition-all bg-white/10 backdrop-blur-xl border border-white/20 group-hover:bg-blue-600 group-hover:border-blue-500">
+                    <Cpu size={24} />
+                  </div>
+                </div>
+
+                <div className="absolute bottom-10 left-10 right-10 transition-all duration-500">
+                  <h3 className="text-3xl md:text-4xl font-black text-white uppercase tracking-tighter leading-none mb-4 group-hover:translate-x-2 transition-transform">
+                    Pre-Built PC Packages
+                  </h3>
+                  <p className="text-[10px] font-black uppercase tracking-[0.3em] text-blue-400">
+                    {prebuiltCount} Builds Available
+                  </p>
+                </div>
+
+                <div className="absolute top-8 right-8 w-12 h-12 bg-white rounded-full flex items-center justify-center text-slate-900 shadow-xl transition-all duration-500 opacity-0 group-hover:opacity-100 translate-y-4 group-hover:translate-y-0">
+                  <ArrowUpRight size={24} />
+                </div>
+              </div>
+            </div>
+          )}
           {categories.map((cat) => {
             const catSubcategories = subCategories.filter(s => s.category_id === cat.id);
 

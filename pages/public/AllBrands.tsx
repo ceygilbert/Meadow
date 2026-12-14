@@ -9,6 +9,7 @@ import {
   AlertCircle
 } from 'lucide-react';
 import PublicNavbar from '../../components/PublicNavbar';
+import MeadowLoader from '../../components/MeadowLoader';
 import { supabase } from '../../lib/supabase';
 import { Brand, Profile } from '../../types';
 
@@ -65,12 +66,7 @@ const AllBrands: React.FC = () => {
   const alphabet = Object.keys(groupedBrands).sort();
 
   if (loading) {
-    return (
-      <div className="min-h-screen flex flex-col items-center justify-center bg-white gap-6">
-        <Loader2 className="animate-spin text-slate-900" size={48} />
-        <p className="text-[10px] font-black uppercase tracking-[0.4em] text-slate-400">Loading Brand Registry...</p>
-      </div>
-    );
+    return <MeadowLoader />;
   }
 
   return (

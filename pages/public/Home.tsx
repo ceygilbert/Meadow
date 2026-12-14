@@ -42,6 +42,7 @@ import {
 import PublicNavbar from '../../components/PublicNavbar';
 import Footer from '../../components/Footer';
 import SidebarCart from '../../components/SidebarCart';
+import MeadowLoader from '../../components/MeadowLoader';
 import { useCart } from '../../lib/CartContext';
 import { useWishlist } from '../../lib/WishlistContext';
 import { supabase } from '../../lib/supabase';
@@ -601,12 +602,7 @@ const Home: React.FC = () => {
   };
 
   if (loading) {
-    return (
-      <div className="min-h-screen flex flex-col items-center justify-center bg-white gap-6">
-        <Loader2 className="animate-spin text-slate-900" size={48} />
-        <p className="text-[11px] font-black uppercase tracking-[0.4em] text-slate-400">Loading...</p>
-      </div>
-    );
+    return <MeadowLoader />;
   }
 
   if (error) {
@@ -1125,10 +1121,10 @@ const Home: React.FC = () => {
                 </p>
               </div>
               <Link 
-                to="/prebuilt" 
+                to="/products?category=pre-built-pc-packages" 
                 className="inline-flex items-center gap-1.5 text-sm md:text-base font-bold text-slate-900 hover:text-rose-600 transition-colors group/view-all shrink-0 self-start md:self-auto text-left"
               >
-                <span>View All PC Builds</span>
+                <span>View All Pre-built PC</span>
                 <ArrowRight size={18} className="group-hover/view-all:translate-x-1 transition-transform" />
               </Link>
             </div>
