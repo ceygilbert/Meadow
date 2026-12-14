@@ -73,7 +73,7 @@ const ProductManagement: React.FC = () => {
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [isBatchDeleting, setIsBatchDeleting] = useState(false);
   const [showBatchDeleteModal, setShowBatchDeleteModal] = useState(false);
-  const [statusFilter, setStatusFilter] = useState<'all' | 'published' | 'unpublished' | 'out_of_stock'>('all');
+  const [statusFilter, setStatusFilter] = useState<'all' | 'published' | 'unpublished' | 'out_of_stock' | 'prebuilt'>('all');
   const [brandFilter, setBrandFilter] = useState<string>('all');
   const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('asc');
   const [actionDropdownId, setActionDropdownId] = useState<string | null>(null);
@@ -99,7 +99,8 @@ const ProductManagement: React.FC = () => {
     ddr_type: '',
     status: 'published',
     is_custom_build: false,
-    is_customised: false
+    is_customised: false,
+    is_prebuilt: false
   });
   const [variantGroups, setVariantGroups] = useState<ProductVariantGroup[]>([]);
   const [variantDrafts, setVariantDrafts] = useState<Record<number, { label: string; priceDelta: string }>>({});
@@ -368,6 +369,7 @@ const ProductManagement: React.FC = () => {
       ddr_type: formData.ddr_type || '',
       status: statusVal,
       is_published: isPubVal,
+      is_prebuilt: Boolean(formData.is_prebuilt),
     };
 
     const saveToDatabase = async (payloadToSave: any) => {
@@ -401,6 +403,7 @@ const ProductManagement: React.FC = () => {
           delete safePayload.is_published;
           if (errMsg.includes('additional_details')) delete safePayload.additional_details;
           if (errMsg.includes('ddr_type')) delete safePayload.ddr_type;
+          if (errMsg.includes('is_prebuilt')) delete safePayload.is_prebuilt;
 
           await saveToDatabase(safePayload);
         } else {
@@ -480,6 +483,22 @@ const ProductManagement: React.FC = () => {
     }
   };
 
+  const handleTogglePrebuilt = async (product: Product) => {
+    try {
+      const nextPrebuilt = !Boolean(product.is_prebuilt);
+      const { error } = await supabase
+        .from('products')
+        .update({ is_prebuilt: nextPrebuilt })
+        .eq('id', product.id);
+      if (error) throw error;
+
+      setProducts(prev => prev.map(p => p.id === product.id ? { ...p, is_prebuilt: nextPrebuilt } : p));
+    } catch (err: any) {
+      console.error('Failed to toggle pre-built status:', err);
+      alert('Failed to update Pre-built status: ' + err.message);
+    }
+  };
+
   const resetForm = () => {
     setModalError(null);
     setFormData({
@@ -500,7 +519,8 @@ const ProductManagement: React.FC = () => {
       status: 'published',
       specs: {},
       is_custom_build: false,
-      is_customised: false
+      is_customised: false,
+      is_prebuilt: false
     });
     setVariantGroups([]);
     setVariantDrafts({});
@@ -544,7 +564,8 @@ const ProductManagement: React.FC = () => {
       status: prodStatus,
       specs: product.specs || {},
       is_custom_build: product.is_custom_build,
-      is_customised: product.is_customised
+      is_customised: product.is_customised,
+      is_prebuilt: Boolean(product.is_prebuilt)
     });
     setVariantGroups(getProductVariants(product));
     setVariantDrafts({});
@@ -614,10 +635,13 @@ const ProductManagement: React.FC = () => {
       categories.find(c => c.id === p.category_id)?.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
       brands.find(b => b.id === p.brand_id)?.name.toLowerCase().includes(searchTerm.toLowerCase());
     
+    if (!matchesSearch) return false;
+
     const pStatus = getProductStatus(p);
-    if (statusFilter === 'published') return pStatus === 'published';
-    if (statusFilter === 'unpublished') return pStatus === 'unpublished';
-    if (statusFilter === 'out_of_stock') return (p.stock || 0) <= 0;
+    if (statusFilter === 'published' && pStatus !== 'published') return false;
+    if (statusFilter === 'unpublished' && pStatus !== 'unpublished') return false;
+    if (statusFilter === 'out_of_stock' && (p.stock || 0) > 0) return false;
+    if (statusFilter === 'prebuilt' && !p.is_prebuilt) return false;
 
     if (brandFilter !== 'all') {
       if (p.brand_id !== brandFilter) return false;
@@ -824,6 +848,7 @@ const ProductManagement: React.FC = () => {
               <option value="published">Published Only</option>
               <option value="unpublished">Unpublished Only</option>
               <option value="out_of_stock">Out of Stock</option>
+              <option value="prebuilt">Pre-built PCs Only</option>
             </select>
             <SlidersHorizontal size={13} className={`absolute left-3.5 top-1/2 -translate-y-1/2 ${statusFilter !== 'all' ? 'text-slate-900' : 'text-slate-400'} pointer-events-none`} />
             <ChevronDown size={13} className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
@@ -993,9 +1018,16 @@ const ProductManagement: React.FC = () => {
                               <span className="block text-xs font-bold text-slate-900 truncate">
                                 {p.name}
                               </span>
-                              <span className="text-[11px] font-medium text-slate-400">
-                                {brand?.name || 'Standard'} {p.is_customised ? '• Custom' : ''}
-                              </span>
+                              <div className="flex items-center gap-1.5 flex-wrap mt-0.5">
+                                <span className="text-[11px] font-medium text-slate-400">
+                                  {brand?.name || 'Standard'} {p.is_customised ? '• Custom' : ''}
+                                </span>
+                                {p.is_prebuilt && (
+                                  <span className="inline-flex items-center px-1.5 py-0.5 rounded bg-rose-50 text-rose-600 border border-rose-200/70 text-[10px] font-bold uppercase tracking-wide">
+                                    Pre-built
+                                  </span>
+                                )}
+                              </div>
                             </div>
                           </div>
                         </td>
@@ -1054,7 +1086,7 @@ const ProductManagement: React.FC = () => {
                           </div>
 
                           {actionDropdownId === p.id && (
-                            <div className="absolute right-6 top-12 w-36 bg-white border border-slate-200/90 rounded-2xl shadow-lg py-1.5 z-20 text-left animate-in fade-in zoom-in-95 duration-100">
+                            <div className="absolute right-6 top-12 w-44 bg-white border border-slate-200/90 rounded-2xl shadow-lg py-1.5 z-20 text-left animate-in fade-in zoom-in-95 duration-100">
                               <button
                                 onClick={() => {
                                   setActionDropdownId(null);
@@ -1073,6 +1105,18 @@ const ProductManagement: React.FC = () => {
                                     <span className="text-emerald-700">Publish</span>
                                   </>
                                 )}
+                              </button>
+                              <button
+                                onClick={() => {
+                                  setActionDropdownId(null);
+                                  handleTogglePrebuilt(p);
+                                }}
+                                className="w-full px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 flex items-center gap-2 transition-colors"
+                              >
+                                <Monitor size={13} className={p.is_prebuilt ? 'text-rose-600' : 'text-slate-400'} />
+                                <span className={p.is_prebuilt ? 'text-rose-600' : ''}>
+                                  {p.is_prebuilt ? 'Remove Pre-built' : 'Set as Pre-built'}
+                                </span>
                               </button>
                               <button
                                 onClick={() => {
@@ -1742,7 +1786,7 @@ const ProductManagement: React.FC = () => {
                       )}
                     </div>
 
-                    {isDesktopOrLaptopCategory && (
+                    {(isDesktopOrLaptopCategory || Boolean(formData.is_prebuilt)) && (
                       <div className="pt-4 border-t border-slate-100 space-y-4 mt-4">
                         <h4 className="text-xs font-bold uppercase tracking-wider text-slate-900 mb-3">1. SYSTEM SPECIFICATION</h4>
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -1865,6 +1909,34 @@ const ProductManagement: React.FC = () => {
                         <option value="published">Published (Show on frontend)</option>
                         <option value="unpublished">Unpublished (Hide from frontend)</option>
                       </select>
+                    </div>
+
+                    <div className="pt-3 border-t border-slate-100">
+                      <div className="flex items-center justify-between gap-3">
+                        <div>
+                          <label className="block text-xs font-bold uppercase tracking-wider text-slate-700">
+                            Pre-built PC Section
+                          </label>
+                          <p className="text-[11px] text-slate-500 mt-0.5 leading-snug">
+                            Show this product in the Pre-built PC packages section.
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          role="switch"
+                          aria-checked={Boolean(formData.is_prebuilt)}
+                          onClick={() => setFormData({ ...formData, is_prebuilt: !formData.is_prebuilt })}
+                          className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 focus:outline-none ${
+                            formData.is_prebuilt ? 'bg-rose-600' : 'bg-slate-200'
+                          }`}
+                        >
+                          <span
+                            className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow-sm ring-0 transition duration-200 ${
+                              formData.is_prebuilt ? 'translate-x-5' : 'translate-x-0'
+                            }`}
+                          />
+                        </button>
+                      </div>
                     </div>
                   </div>
 

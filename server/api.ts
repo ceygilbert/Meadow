@@ -62,6 +62,7 @@ const BOOLEAN_COLUMNS = new Set([
   'is_customised',
   'is_Featured',
   'is_Promo',
+  'is_prebuilt',
   'on_list',
   'is_active',
 ]);
@@ -529,6 +530,10 @@ apiRouter.get('/products', async (req: Request, res: Response) => {
 
     if (promo === 'true' || promo === '1') {
       sql += ` AND p.is_Promo = 1`;
+    }
+
+    if (req.query.prebuilt === 'true' || req.query.prebuilt === '1') {
+      sql += ` AND p.is_prebuilt = 1`;
     }
 
     if (search) {

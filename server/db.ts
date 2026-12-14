@@ -66,6 +66,17 @@ export async function testDbConnection(): Promise<boolean> {
       await connection.query('CREATE OR REPLACE VIEW auth_users AS SELECT id, email, password_hash, role, created_at FROM profiles');
     } catch {}
 
+    // Auto-ensure products.is_prebuilt column exists
+    try {
+      const [cols] = await connection.query<any[]>("SHOW COLUMNS FROM `products` LIKE 'is_prebuilt'");
+      if (!Array.isArray(cols) || cols.length === 0) {
+        await connection.query("ALTER TABLE `products` ADD COLUMN `is_prebuilt` TINYINT(1) NOT NULL DEFAULT 0 AFTER `is_Promo`");
+        console.log('[MySQL] Added is_prebuilt column to products table');
+      }
+    } catch (colErr: any) {
+      console.warn('[MySQL] Could not ensure products.is_prebuilt column:', colErr?.message || colErr);
+    }
+
     connection.release();
     isConnected = true;
     console.log(`[MySQL] Successfully connected to MariaDB/MySQL database: ${process.env.DB_NAME} on ${process.env.DB_HOST || 'localhost'}`);

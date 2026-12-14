@@ -105,6 +105,7 @@ CREATE TABLE IF NOT EXISTS `products` (
   `is_customised` TINYINT(1) DEFAULT 0,
   `is_Featured` TINYINT(1) DEFAULT 0,
   `is_Promo` TINYINT(1) DEFAULT 0,
+  `is_prebuilt` TINYINT(1) DEFAULT 0,
   `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`),
   INDEX `idx_products_cat` (`category_id`),

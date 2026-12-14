@@ -67,6 +67,7 @@ export interface Product {
   is_customised: boolean;
   is_featured: boolean;
   is_Promo: boolean;
+  is_prebuilt?: boolean;
   created_at?: string;
 }
 

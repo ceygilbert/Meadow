@@ -484,6 +484,10 @@ if ($method === 'GET' && $route === '/products') {
         if ($promo === 'true' || $promo === '1') {
             $sql .= ' AND p.is_Promo = 1';
         }
+        $prebuilt = queryParam('prebuilt');
+        if ($prebuilt === 'true' || $prebuilt === '1') {
+            $sql .= ' AND p.is_prebuilt = 1';
+        }
         if ($search !== null && $search !== '') {
             $sql .= ' AND (p.name LIKE ? OR p.description LIKE ?)';
             $params[] = '%' . $search . '%';

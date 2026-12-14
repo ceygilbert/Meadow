@@ -35,6 +35,7 @@ const BOOLEAN_COLUMNS = [
     'is_customised',
     'is_Featured',
     'is_Promo',
+    'is_prebuilt',
     'on_list',
     'is_active',
     'is_published',

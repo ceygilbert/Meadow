@@ -21,127 +21,24 @@ import WaveGradient from '../../components/WaveGradient';
 import { supabase } from '../../lib/supabase';
 import { isProductPublished } from '../../types';
 
-const DEFAULT_PACKAGES = [
-    {
-      id: "unbeatable-rtx-combo",
-      title: "UNBEATABLE RTX COMBO",
-      type: "ready-to-ship",
-      cpuModel: "Ryzen 5 7500F",
-      gpuModel: "GeForce RTX 3050",
-      image: "https://images.unsplash.com/photo-1587202372775-e229f172b9d7?q=80&w=800&auto=format&fit=crop",
-      badge: "READY TO SHIP",
-      price: "2,299.00",
-      specs: [
-        { icon: <Microchip size={18} />, text: "AMD Ryzen 5 7500F Processor" },
-        { icon: <Cpu size={18} />, text: "ZOTAC GeForce RTX 3050 Solo 6GB" },
-        { icon: <MemoryStick size={18} />, text: "16GB KingBank KJXS Soarblade DDR5 6400Mhz CL32 (Silver) (16x1)" },
-        { icon: <HardDrive size={18} />, text: "1TB Patriot P410 Lite Gen4 SSD (R 5000 | W 2300)" },
-        { icon: <CircuitBoard size={18} />, text: "Gigabyte B850M C WIFI7" },
-        { icon: <Fan size={18} />, text: "AMD Wraith Stealth Cooler" },
-        { icon: <Power size={18} />, text: "550W Gigabyte 80+ Silver (ATX 3.0)" }
-      ]
-    },
-    {
-      id: "level-0-amd",
-      title: "LEVEL 0 AMD",
-      type: "ready-to-ship",
-      cpuModel: "Ryzen 5 7500F",
-      gpuModel: "GeForce RTX 5050",
-      image: "https://images.unsplash.com/photo-1591488320449-011701bb6704?q=80&w=800&auto=format&fit=crop",
-      badge: "READY TO SHIP",
-      price: "2,599.00",
-      specs: [
-        { icon: <Microchip size={18} />, text: "AMD Ryzen 5 7500F Processor" },
-        { icon: <Cpu size={18} />, text: "NVIDIA GeForce RTX 5050 8GB OC | [Select from Zotac/Palit models]" },
-        { icon: <MemoryStick size={18} />, text: "16GB KingBank KJXS Soarblade DDR5 6400Mhz CL32 (Silver) (16x1)" },
-        { icon: <HardDrive size={18} />, text: "1TB Patriot P410 Lite Gen4 SSD (R 5000 | W 2300)" },
-        { icon: <CircuitBoard size={18} />, text: "Gigabyte B850M C WIFI7" },
-        { icon: <Fan size={18} />, text: "AMD Wraith Stealth Cooler" },
-        { icon: <Power size={18} />, text: "550W Gigabyte 80+ Silver (ATX 3.0)" }
-      ]
-    },
-    {
-      id: "gigabyte-aorus-master",
-      title: "POWERED BY GIGABYTE AORUS",
-      type: "powered-by-brand",
-      cpuModel: "Ryzen 7 7800X3D",
-      gpuModel: "AORUS RTX 4080 SUPER",
-      image: "https://images.unsplash.com/photo-1587202372634-32705e3bf49c?q=80&w=800&auto=format&fit=crop",
-      badge: "POWERED BY GIGABYTE",
-      price: "8,999.00",
-      specs: [
-        { icon: <Microchip size={18} />, text: "AMD Ryzen 7 7800X3D Processor" },
-        { icon: <Cpu size={18} />, text: "Gigabyte AORUS GeForce RTX 4080 SUPER MASTER 16G" },
-        { icon: <MemoryStick size={18} />, text: "32GB Gigabyte AORUS RGB DDR5 6000MHz" },
-        { icon: <HardDrive size={18} />, text: "2TB AORUS Gen5 10000 SSD" },
-        { icon: <CircuitBoard size={18} />, text: "Gigabyte X670E AORUS MASTER" },
-        { icon: <Fan size={18} />, text: "AORUS WATERFORCE X II 360 ICE" },
-        { icon: <Power size={18} />, text: "1000W Gigabyte AORUS 80+ Gold Modular" }
-      ]
-    },
-    {
-      id: "asus-rog-strix-edition",
-      title: "POWERED BY ASUS ROG",
-      type: "powered-by-brand",
-      cpuModel: "Intel i9 14900K",
-      gpuModel: "ROG STRIX RTX 4090",
-      image: "https://images.unsplash.com/photo-1550745165-9bc0b252726f?q=80&w=800&auto=format&fit=crop",
-      badge: "POWERED BY ASUS",
-      price: "12,499.00",
-      specs: [
-        { icon: <Microchip size={18} />, text: "Intel Core i9 14900K Processor" },
-        { icon: <Cpu size={18} />, text: "ASUS ROG Strix GeForce RTX 4090 24GB OC" },
-        { icon: <MemoryStick size={18} />, text: "64GB Corsair Dominator Titanium DDR5 7200MHz" },
-        { icon: <HardDrive size={18} />, text: "2TB Samsung 990 PRO Gen4 SSD" },
-        { icon: <CircuitBoard size={18} />, text: "ASUS ROG MAXIMUS Z790 HERO" },
-        { icon: <Fan size={18} />, text: "ASUS ROG RYUJIN III 360 ARGB" },
-        { icon: <Power size={18} />, text: "1200W ASUS ROG Thor II 80+ Platinum" }
-      ]
-    },
-    {
-      id: "level-1-amd",
-      title: "LEVEL 1 AMD",
-      type: "ready-to-ship",
-      cpuModel: "Ryzen 5 7500F",
-      gpuModel: "GeForce RTX 5060",
-      image: "https://images.unsplash.com/photo-1547082299-de196ea013d6?q=80&w=800&auto=format&fit=crop",
-      badge: "READY TO SHIP",
-      price: "2,899.00",
-      specs: [
-        { icon: <Microchip size={18} />, text: "AMD Ryzen 5 7500F Processor" },
-        { icon: <Cpu size={18} />, text: "NVIDIA GeForce RTX 5060 8GB OC | [Select from PNY/Gigabyte models]" },
-        { icon: <MemoryStick size={18} />, text: "16GB Patriot SL Sig DDR5 6400MHz CL34 Low Latency" },
-        { icon: <HardDrive size={18} />, text: "1TB Patriot P410 Lite Gen4 SSD (R 5000 | W 2300)" },
-        { icon: <CircuitBoard size={18} />, text: "Gigabyte B850M C WIFI7" },
-        { icon: <Fan size={18} />, text: "AMD Wraith Stealth Cooler" },
-        { icon: <Power size={18} />, text: "550W Gigabyte 80+ Silver (ATX 3.0)" }
-      ]
-    },
-    {
-      id: "level-1-intel",
-      title: "LEVEL 1 INTEL",
-      type: "ready-to-ship",
-      cpuModel: "i5 14400F",
-      gpuModel: "GeForce RTX 5060",
-      image: "https://images.unsplash.com/photo-1593640408182-31c70c8268f5?q=80&w=800&auto=format&fit=crop",
-      badge: "READY TO SHIP",
-      price: "2,999.00",
-      specs: [
-        { icon: <Microchip size={18} />, text: "Intel Core i5 14400F Processor" },
-        { icon: <Cpu size={18} />, text: "NVIDIA GeForce RTX 5060 8GB OC | [Select from PNY/Gigabyte models]" },
-        { icon: <MemoryStick size={18} />, text: "16GB KingBank KJXS Soarblade DDR5 6000MHz CL32 (Silver) (16x1)" },
-        { icon: <HardDrive size={18} />, text: "1TB Patriot P410 Lite Gen4 SSD (R 5000 | W 2300)" },
-        { icon: <CircuitBoard size={18} />, text: "ASUS B760M AYW WIFI" },
-        { icon: <Fan size={18} />, text: "ID Cooling SE 214 XT" },
-        { icon: <Power size={18} />, text: "550W Gigabyte 80+ Silver (ATX 3.0)" }
-      ]
-    }
-  ];
+interface PrebuiltDisplayPackage {
+  id: string;
+  link: string;
+  title: string;
+  type: string;
+  cpuModel: string;
+  gpuModel: string;
+  image: string;
+  badge: string;
+  price: string;
+  specs: Array<{ icon: React.ReactNode; text: string }>;
+}
 
 const Prebuilt: React.FC = () => {
   const [searchParams, setSearchParams] = useSearchParams();
   const activeType = searchParams.get('type') || 'all';
-  const [packages, setPackages] = useState(DEFAULT_PACKAGES);
+  const [packages, setPackages] = useState<PrebuiltDisplayPackage[]>([]);
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     const fetchDbPrebuilts = async () => {
@@ -149,19 +46,24 @@ const Prebuilt: React.FC = () => {
         const { data, error } = await supabase
           .from('products')
           .select('*')
-          .eq('is_custom_build', true)
+          .eq('is_prebuilt', true)
           .order('price', { ascending: true });
 
-        if (!error && data && data.length > 0) {
+        if (!error && data) {
           const publishedData = data.filter(isProductPublished);
-          const mapped = publishedData.map((prod) => {
+          const mapped: PrebuiltDisplayPackage[] = publishedData.map((prod) => {
             const s = (typeof prod.specs === 'object' && prod.specs !== null ? prod.specs : {}) as Record<string, any>;
-            const specsList: Array<{ icon: any; text: string }> = [];
+            const specsList: Array<{ icon: React.ReactNode; text: string }> = [];
+
+            const gpu = String(s.Graphics || s.graphics || s.gpu || s.GPU || '').trim();
+            const cpu = String(s.Processor || s.processor || s.cpu || s.CPU || '').trim();
+            const ram = String(s.Memory || s.memory || s.ram || s.RAM || '').trim();
+            const ssd = String(s.Storage || s.storage || s.ssd || s.SSD || '').trim();
 
             if (Array.isArray(s.specs_list) && s.specs_list.length > 0) {
               const icons = [
-                <Microchip size={18} key={1} />,
-                <Cpu size={18} key={2} />,
+                <Cpu size={18} key={1} />,
+                <Microchip size={18} key={2} />,
                 <MemoryStick size={18} key={3} />,
                 <HardDrive size={18} key={4} />,
                 <CircuitBoard size={18} key={5} />,
@@ -172,27 +74,23 @@ const Prebuilt: React.FC = () => {
                 specsList.push({ icon: icons[idx % icons.length], text: txt });
               });
             } else {
-              if (s.cpu) specsList.push({ icon: <Microchip size={18} />, text: s.cpu });
-              if (s.gpu) specsList.push({ icon: <Cpu size={18} />, text: s.gpu });
-              if (s.ram) specsList.push({ icon: <MemoryStick size={18} />, text: s.ram });
-              if (s.ssd) specsList.push({ icon: <HardDrive size={18} />, text: s.ssd });
+              if (gpu) specsList.push({ icon: <Cpu size={18} />, text: gpu });
+              if (cpu) specsList.push({ icon: <Microchip size={18} />, text: cpu });
+              if (ram) specsList.push({ icon: <MemoryStick size={18} />, text: ram });
+              if (ssd) specsList.push({ icon: <HardDrive size={18} />, text: ssd });
             }
 
             return {
               id: prod.slug || prod.id,
-              title: prod.name.toUpperCase(),
+              link: `/product/${prod.slug || prod.id}`,
+              title: prod.name,
               type: s.build_type || 'ready-to-ship',
-              cpuModel: s.cpu_model || s.cpu || 'Ryzen 5 7500F',
-              gpuModel: s.gpu_model || s.gpu || 'RTX Series',
+              cpuModel: String(s.cpu_model || cpu || '').trim(),
+              gpuModel: String(s.gpu_model || gpu || '').trim(),
               image: prod.image_url || '/assets/builds/unbeatable-rtx-combo.png',
               badge: s.badge || (s.build_type === 'powered-by-brand' ? 'POWERED BY BRAND' : 'READY TO SHIP'),
-              price: Number(prod.price).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
-              specs: specsList.length > 0 ? specsList : [
-                { icon: <Microchip size={18} />, text: s.cpu || "High Performance Processor" },
-                { icon: <Cpu size={18} />, text: s.gpu || "Dedicated Graphics" },
-                { icon: <MemoryStick size={18} />, text: s.ram || "16GB High Speed RAM" },
-                { icon: <HardDrive size={18} />, text: s.ssd || "1TB NVMe SSD" }
-              ]
+              price: Number(prod.price).toLocaleString('en-MY', { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
+              specs: specsList
             };
           });
 
@@ -200,6 +98,8 @@ const Prebuilt: React.FC = () => {
         }
       } catch (err) {
         console.warn('Failed to load prebuilts from database:', err);
+      } finally {
+        setLoading(false);
       }
     };
 
@@ -337,79 +237,90 @@ const Prebuilt: React.FC = () => {
             </button>
           </div>
           
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
-            {filteredPackages.map((pkg) => (
-              <div key={pkg.id} className="flex flex-col bg-[#0d0e0f] border border-white/5 rounded-2xl overflow-hidden group hover:border-red-600/30 transition-all duration-500 shadow-2xl">
-                {/* Card Header */}
-                <div className="p-6 text-center bg-gradient-to-b from-white/[0.03] to-transparent border-b border-white/5">
-                  <h3 className="text-xl font-black text-white uppercase tracking-tighter mb-2">{pkg.title}</h3>
-                  <div className="flex items-center justify-center gap-2 text-[11px] font-black uppercase tracking-widest">
-                    <span className="text-red-500">{pkg.cpuModel}</span>
-                    <span className="text-white/20">+</span>
-                    <span className="text-green-500">{pkg.gpuModel}</span>
-                  </div>
-                </div>
-
-                {/* Image Section */}
-                <div className="relative aspect-[4/3] overflow-hidden">
-                  <img 
-                    src={pkg.image} 
-                    alt={pkg.title}
-                    className="w-full h-full object-cover transition-transform duration-1000 group-hover:scale-110"
-                    referrerPolicy="no-referrer"
-                  />
-                  {/* Badge */}
-                  <div className="absolute top-4 right-4 z-10">
-                    <div className={`backdrop-blur-md px-3 py-1.5 rounded-lg border flex items-center gap-2 shadow-xl ${
-                      pkg.type === 'powered-by-brand' 
-                        ? 'bg-blue-600/90 border-blue-400/30 text-white' 
-                        : 'bg-red-600/90 border-red-400/30 text-white'
-                    }`}>
-                      <Wifi size={14} className="text-white" />
-                      <span className="text-[9px] font-black uppercase tracking-widest leading-none">{pkg.badge}</span>
-                    </div>
-                  </div>
-                  <div className="absolute inset-0 bg-gradient-to-t from-[#0d0e0f] via-transparent to-transparent opacity-60"></div>
-                </div>
-
-                {/* Specs List */}
-                <div className="p-6 space-y-4 flex-grow">
-                  {pkg.specs.map((spec, i) => (
-                    <div key={i} className="flex items-start gap-4 group/spec">
-                      <div className="mt-0.5 text-white/40 group-hover/spec:text-red-500 transition-colors shrink-0">
-                        {spec.icon}
+          {loading ? (
+            <div className="py-20 text-center text-slate-400 text-sm font-medium">
+              Loading pre-built PC packages...
+            </div>
+          ) : filteredPackages.length === 0 ? (
+            <div className="py-20 text-center text-slate-400 text-sm font-medium">
+              No pre-built PC packages are currently available in this category.
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+              {filteredPackages.map((pkg) => (
+                <div key={pkg.id} className="flex flex-col bg-[#0d0e0f] border border-white/5 rounded-2xl overflow-hidden group hover:border-red-600/30 transition-all duration-500 shadow-2xl">
+                  {/* Card Header */}
+                  <div className="p-6 text-center bg-gradient-to-b from-white/[0.03] to-transparent border-b border-white/5">
+                    <h3 className="text-xl font-bold text-white tracking-tight mb-2">{pkg.title}</h3>
+                    {(pkg.cpuModel || pkg.gpuModel) && (
+                      <div className="flex items-center justify-center flex-wrap gap-1.5 text-[11px] font-bold uppercase tracking-wider">
+                        {pkg.cpuModel && <span className="text-red-400 line-clamp-1">{pkg.cpuModel}</span>}
+                        {pkg.cpuModel && pkg.gpuModel && <span className="text-white/20">•</span>}
+                        {pkg.gpuModel && <span className="text-emerald-400 line-clamp-1">{pkg.gpuModel}</span>}
                       </div>
-                      <p className="text-[11px] text-slate-300 font-medium leading-relaxed tracking-wide">
-                        {spec.text}
-                      </p>
-                    </div>
-                  ))}
-                </div>
+                    )}
+                  </div>
 
-                {/* Footer / Price */}
-                <div className="p-6 mt-auto border-t border-white/5 bg-white/[0.02]">
-                  <div className="flex items-center justify-between mb-6">
-                    <div className="space-y-1">
-                      <p className="text-[10px] font-black text-white/40 uppercase tracking-widest">Starting from</p>
-                      <p className="text-3xl font-black text-white tracking-tighter">RM {pkg.price}</p>
+                  {/* Image Section */}
+                  <div className="relative aspect-[4/3] overflow-hidden bg-white/[0.03]">
+                    <img 
+                      src={pkg.image} 
+                      alt={pkg.title}
+                      className="w-full h-full object-contain p-4 transition-transform duration-700 group-hover:scale-105"
+                      referrerPolicy="no-referrer"
+                    />
+                    {/* Badge */}
+                    <div className="absolute top-4 right-4 z-10">
+                      <div className={`backdrop-blur-md px-3 py-1.5 rounded-lg border flex items-center gap-2 shadow-xl ${
+                        pkg.type === 'powered-by-brand' 
+                          ? 'bg-blue-600/90 border-blue-400/30 text-white' 
+                          : 'bg-red-600/90 border-red-400/30 text-white'
+                      }`}>
+                        <Wifi size={14} className="text-white" />
+                        <span className="text-[9px] font-bold uppercase tracking-widest leading-none">{pkg.badge}</span>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Specs List */}
+                  <div className="p-6 space-y-3.5 flex-grow">
+                    {pkg.specs.map((spec, i) => (
+                      <div key={i} className="flex items-start gap-3.5 group/spec">
+                        <div className="mt-0.5 text-white/40 group-hover/spec:text-red-500 transition-colors shrink-0">
+                          {spec.icon}
+                        </div>
+                        <p className="text-xs text-slate-300 font-medium leading-relaxed">
+                          {spec.text}
+                        </p>
+                      </div>
+                    ))}
+                  </div>
+
+                  {/* Footer / Price */}
+                  <div className="p-6 mt-auto border-t border-white/5 bg-white/[0.02]">
+                    <div className="flex items-center justify-between mb-6">
+                      <div className="space-y-1">
+                        <p className="text-[10px] font-bold text-white/40 uppercase tracking-widest">Starting from</p>
+                        <p className="text-3xl font-bold text-white tracking-tight">RM{pkg.price}</p>
+                      </div>
+                      <Link 
+                        to={pkg.link}
+                        className="w-12 h-12 rounded-full bg-red-600 flex items-center justify-center text-white hover:bg-red-700 transition-all shadow-lg group/btn"
+                      >
+                        <ChevronRight size={24} className="group-hover/btn:translate-x-0.5 transition-transform" />
+                      </Link>
                     </div>
                     <Link 
-                      to={`/prebuilt/${pkg.id}`}
-                      className="w-12 h-12 rounded-full bg-red-600 flex items-center justify-center text-white hover:bg-red-700 transition-all shadow-lg group/btn"
+                      to={pkg.link}
+                      className="block w-full py-4 bg-white/5 border border-white/10 text-white text-xs font-bold uppercase tracking-[0.2em] rounded-xl hover:bg-red-600 hover:border-red-600 transition-all text-center"
                     >
-                      <ChevronRight size={24} className="group-hover/btn:translate-x-0.5 transition-transform" />
+                      View Build
                     </Link>
                   </div>
-                  <Link 
-                    to={`/prebuilt/${pkg.id}`}
-                    className="block w-full py-4 bg-white/5 border border-white/10 text-white text-[10px] font-black uppercase tracking-[0.3em] rounded-xl hover:bg-red-600 hover:border-red-600 transition-all text-center"
-                  >
-                    Customise Build
-                  </Link>
                 </div>
-              </div>
-            ))}
-          </div>
+              ))}
+            </div>
+          )}
         </div>
       </section>
       <WaveGradient />

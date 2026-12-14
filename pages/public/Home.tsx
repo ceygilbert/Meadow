@@ -177,45 +177,6 @@ export interface PrebuiltPackageCard {
   link: string;
 }
 
-const DEFAULT_PREBUILT_PACKAGES: PrebuiltPackageCard[] = [
-  {
-    id: "unbeatable-rtx-combo",
-    title: "Unbeatable RTX Combo",
-    tagline: "Everyday gaming",
-    cpu: "AMD Ryzen 5 7500F",
-    gpu: "NVIDIA GeForce RTX 3050",
-    ram: "16GB RAM",
-    ssd: "1TB SSD",
-    price: "RM 2,399",
-    image: "/assets/builds/unbeatable-rtx-combo.png",
-    link: "/product/unbeatable-rtx-combo"
-  },
-  {
-    id: "level-0-amd",
-    title: "Level 0 AMD",
-    tagline: "Gaming & everyday tasks",
-    cpu: "AMD Ryzen 5 7500F",
-    gpu: "NVIDIA GeForce RTX 5050",
-    ram: "16GB RAM",
-    ssd: "1TB SSD",
-    price: "RM 3,299",
-    image: "/assets/builds/level-0-amd.png",
-    link: "/product/level-0-amd"
-  },
-  {
-    id: "level-1-amd",
-    title: "Level 1 AMD",
-    tagline: "Gaming & multitasking",
-    cpu: "AMD Ryzen 5 7500F",
-    gpu: "NVIDIA GeForce RTX 5060",
-    ram: "32GB RAM",
-    ssd: "1TB SSD",
-    price: "RM 3,999",
-    image: "/assets/builds/level-1-amd.png",
-    link: "/product/level-1-amd"
-  }
-];
-
 const Home: React.FC = () => {
   const navigate = useNavigate();
   const { user, profile } = useAuth();
@@ -231,7 +192,7 @@ const Home: React.FC = () => {
   const [laptopProducts, setLaptopProducts] = useState<Product[]>([]);
   const [pcComponentProducts, setPcComponentProducts] = useState<Product[]>([]);
   const [displayProducts, setDisplayProducts] = useState<Product[]>([]);
-  const [prebuiltPackages, setPrebuiltPackages] = useState<PrebuiltPackageCard[]>(DEFAULT_PREBUILT_PACKAGES);
+  const [prebuiltPackages, setPrebuiltPackages] = useState<PrebuiltPackageCard[]>([]);
   const [brands, setBrands] = useState<Brand[]>(initialBrands);
   const [homeSettings, setHomeSettings] = useState<HomePageSettings | null>(null);
   const [loading, setLoading] = useState(initialProducts.length === 0);
@@ -398,44 +359,32 @@ const Home: React.FC = () => {
     );
     setDisplayProducts(displays);
 
-    // Extract dynamic Pre-built PC packages from database
-    const dbPrebuilts = allProducts.filter(p => 
-      p.is_custom_build === true || 
-      p.slug === 'unbeatable-rtx-combo' || 
-      p.slug === 'level-0-amd' || 
-      p.slug === 'level-1-amd' ||
-      p.slug?.startsWith('level-')
-    );
+    // Extract dynamic Pre-built PC packages strictly from products flagged with is_prebuilt
+    const dbPrebuilts = allProducts.filter(p => Boolean(p.is_prebuilt));
 
-    if (dbPrebuilts.length > 0) {
-      // Sort to prioritize the 3 showcase packages in order: Unbeatable RTX Combo, Level 0 AMD, Level 1 AMD
-      const priorityOrder = ['unbeatable-rtx-combo', 'level-0-amd', 'level-1-amd'];
-      const sortedPrebuilts = [...dbPrebuilts].sort((a, b) => {
-        const aIndex = priorityOrder.indexOf(a.slug);
-        const bIndex = priorityOrder.indexOf(b.slug);
-        if (aIndex !== -1 && bIndex !== -1) return aIndex - bIndex;
-        if (aIndex !== -1) return -1;
-        if (bIndex !== -1) return 1;
-        return a.price - b.price;
-      });
+    const sortedPrebuilts = [...dbPrebuilts].sort((a, b) => Number(a.price) - Number(b.price));
 
-      const formatted: PrebuiltPackageCard[] = sortedPrebuilts.slice(0, 3).map(p => {
-        const specs = (typeof p.specs === 'object' && p.specs !== null ? p.specs : {}) as Record<string, any>;
-        return {
-          id: p.id,
-          title: p.name,
-          tagline: specs.tagline || (p.name.toLowerCase().includes('rtx combo') ? 'Everyday gaming' : 'Gaming & everyday tasks'),
-          cpu: specs.cpu || 'AMD Ryzen 5 7500F',
-          gpu: specs.gpu || 'NVIDIA GeForce RTX 3050',
-          ram: specs.ram || '16GB RAM',
-          ssd: specs.ssd || '1TB SSD',
-          price: `RM ${Number(p.price).toLocaleString()}`,
-          image: p.image_url || '/assets/builds/unbeatable-rtx-combo.png',
-          link: `/product/${p.slug || p.id}`
-        };
-      });
-      setPrebuiltPackages(formatted);
-    }
+    const formatted: PrebuiltPackageCard[] = sortedPrebuilts.map(p => {
+      const specs = (typeof p.specs === 'object' && p.specs !== null ? p.specs : {}) as Record<string, any>;
+      const gpu = String(specs.Graphics || specs.graphics || specs.gpu || specs.GPU || '').trim();
+      const cpu = String(specs.Processor || specs.processor || specs.cpu || specs.CPU || '').trim();
+      const ram = String(specs.Memory || specs.memory || specs.ram || specs.RAM || '').trim();
+      const ssd = String(specs.Storage || specs.storage || specs.ssd || specs.SSD || '').trim();
+      const tagline = String(specs.tagline || '').trim();
+      return {
+        id: p.id,
+        title: p.name,
+        tagline,
+        gpu,
+        cpu,
+        ram,
+        ssd,
+        price: `RM${Number(p.price).toLocaleString('en-MY', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
+        image: p.image_url || '/assets/builds/unbeatable-rtx-combo.png',
+        link: `/product/${p.slug || p.id}`
+      };
+    });
+    setPrebuiltPackages(formatted);
   };
 
   useEffect(() => {
@@ -1159,91 +1108,109 @@ const Home: React.FC = () => {
       </section>
 
       {/* PRE-BUILT SYSTEMS Section */}
-      <section className="bg-white py-12 md:py-16 border-t border-slate-100 font-sans text-left">
-        <div className="max-w-[1440px] mx-auto px-4 md:px-10 text-left">
-          {/* Header */}
-          <div className="flex flex-col md:flex-row md:items-end justify-between mb-8 md:mb-10 gap-4 text-left">
-            <div className="text-left">
-              <span className="text-xs md:text-sm font-bold uppercase tracking-[0.2em] text-[#e11d48] block mb-2 text-left">
-                MEADOW PC BUILDS
-              </span>
-              <h2 className="text-3xl md:text-5xl font-bold text-slate-900 tracking-tight leading-tight text-left">
-                Pre-built PC packages
-              </h2>
-              <p className="text-sm md:text-base font-normal text-slate-500 mt-1.5 text-left">
-                Compare key specs and find a build for your budget.
-              </p>
-            </div>
-            <Link 
-              to="/prebuilt" 
-              className="inline-flex items-center gap-1.5 text-sm md:text-base font-bold text-slate-900 hover:text-rose-600 transition-colors group/view-all shrink-0 self-start md:self-auto text-left"
-            >
-              <span>View All PC Builds</span>
-              <ArrowRight size={18} className="group-hover/view-all:translate-x-1 transition-transform" />
-            </Link>
-          </div>
-
-          {/* Cards Grid */}
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 md:gap-8 text-left">
-            {prebuiltPackages.map((item) => (
-              <div 
-                key={item.id}
-                className="bg-white rounded-3xl border border-slate-200/80 p-5 md:p-6 flex flex-col justify-between shadow-[0_4px_20px_rgba(0,0,0,0.02)] hover:shadow-xl hover:border-slate-300 transition-all duration-300 group text-left"
-              >
-                <div className="text-left">
-                  {/* Image Display */}
-                  <div className="w-full bg-[#f8fafc] rounded-2xl p-4 sm:p-6 flex items-center justify-center mb-6 overflow-hidden aspect-[4/3] group-hover:bg-slate-100/70 transition-colors">
-                    <img 
-                      src={item.image} 
-                      alt={item.title} 
-                      className="max-h-full max-w-full object-contain group-hover:scale-105 transition-transform duration-500 drop-shadow-sm" 
-                    />
-                  </div>
-
-                  {/* Title and Tagline */}
-                  <h3 className="text-xl md:text-2xl font-bold text-slate-900 tracking-tight text-left">
-                    {item.title}
-                  </h3>
-                  <p className="text-xs md:text-sm font-normal text-slate-500 mt-1 mb-5 text-left">
-                    {item.tagline}
-                  </p>
-
-                  {/* CPU / GPU Specs */}
-                  <div className="space-y-2 mb-4 text-left">
-                    <div className="flex items-center text-xs md:text-sm text-left">
-                      <span className="w-12 text-slate-400 font-normal tracking-wider text-left">CPU</span>
-                      <span className="text-slate-800 font-normal text-left">{item.cpu}</span>
-                    </div>
-                    <div className="flex items-center text-xs md:text-sm text-left">
-                      <span className="w-12 text-slate-400 font-normal tracking-wider text-left">GPU</span>
-                      <span className="text-slate-800 font-normal text-left">{item.gpu}</span>
-                    </div>
-                  </div>
-
-                  {/* RAM & SSD */}
-                  <div className="text-xs md:text-sm text-slate-700 font-normal pt-3.5 pb-4 border-t border-slate-100 text-left">
-                    <span className="text-left">{item.ram} · {item.ssd}</span>
-                  </div>
-                </div>
-
-                {/* Price and CTA Button */}
-                <div className="mt-2 text-left">
-                  <div className="text-2xl md:text-3xl font-bold text-slate-900 tracking-tight mb-5 text-left">
-                    {item.price}
-                  </div>
-                  <Link
-                    to={item.link}
-                    className="w-full py-3.5 px-4 bg-[#0d1527] hover:bg-slate-900 active:scale-[0.99] text-white font-bold text-sm rounded-xl flex items-center justify-center gap-2 transition-all shadow-sm group/btn"
-                  >
-                    <span>View Build</span>
-                    <ArrowRight size={16} className="group-hover/btn:translate-x-1 transition-transform" />
-                  </Link>
-                </div>
+      {prebuiltPackages.length > 0 && (
+        <section className="bg-white py-12 md:py-16 border-t border-slate-100 font-sans text-left">
+          <div className="max-w-[1440px] mx-auto px-4 md:px-10 text-left">
+            {/* Header */}
+            <div className="flex flex-col md:flex-row md:items-end justify-between mb-8 md:mb-10 gap-4 text-left">
+              <div className="text-left">
+                <span className="text-xs md:text-sm font-bold uppercase tracking-[0.2em] text-[#e11d48] block mb-2 text-left">
+                  MEADOW PC BUILDS
+                </span>
+                <h2 className="text-3xl md:text-5xl font-bold text-slate-900 tracking-tight leading-tight text-left">
+                  Pre-built PC packages
+                </h2>
+                <p className="text-sm md:text-base font-normal text-slate-500 mt-1.5 text-left">
+                  Compare key specs and find a build for your budget.
+                </p>
               </div>
-            ))}
+              <Link 
+                to="/prebuilt" 
+                className="inline-flex items-center gap-1.5 text-sm md:text-base font-bold text-slate-900 hover:text-rose-600 transition-colors group/view-all shrink-0 self-start md:self-auto text-left"
+              >
+                <span>View All PC Builds</span>
+                <ArrowRight size={18} className="group-hover/view-all:translate-x-1 transition-transform" />
+              </Link>
+            </div>
+
+            {/* Cards Grid */}
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 md:gap-8">
+              {prebuiltPackages.slice(0, 6).map((item) => (
+                <div 
+                  key={item.id}
+                  className="bg-white rounded-3xl border border-slate-200/80 p-5 md:p-6 flex flex-col justify-between shadow-[0_4px_20px_rgba(0,0,0,0.02)] hover:shadow-xl hover:border-slate-300 transition-all duration-300 group text-center"
+                >
+                  <div className="text-center">
+                    {/* Image Display */}
+                    <Link
+                      to={item.link}
+                      className="w-full bg-[#f8fafc] rounded-2xl p-4 sm:p-6 flex items-center justify-center mb-6 overflow-hidden aspect-[4/3] group-hover:bg-slate-100/70 transition-colors"
+                    >
+                      <img 
+                        src={item.image} 
+                        alt={item.title} 
+                        className="max-h-full max-w-full object-contain group-hover:scale-105 transition-transform duration-500 drop-shadow-sm" 
+                      />
+                    </Link>
+
+                    {/* Title and optional Tagline */}
+                    <Link to={item.link} className="block">
+                      <h3 className="text-xl md:text-2xl font-bold text-slate-900 tracking-tight leading-snug group-hover:text-rose-600 transition-colors text-center">
+                        {item.title}
+                      </h3>
+                    </Link>
+                    {item.tagline && (
+                      <p className="text-xs md:text-sm font-normal text-slate-500 mt-1 text-center">
+                        {item.tagline}
+                      </p>
+                    )}
+
+                    {/* Full Specification Stack (Centered, no labels) */}
+                    {(item.gpu || item.cpu || item.ram || item.ssd) && (
+                      <div className="mt-4 pt-4 border-t border-slate-100 space-y-2 mb-5 px-2 text-center">
+                        {item.gpu && (
+                          <p className="text-xs md:text-sm text-slate-700 font-medium leading-relaxed text-center">
+                            {item.gpu}
+                          </p>
+                        )}
+                        {item.cpu && (
+                          <p className="text-xs md:text-sm text-slate-700 font-normal leading-relaxed text-center">
+                            {item.cpu}
+                          </p>
+                        )}
+                        {item.ram && (
+                          <p className="text-xs md:text-sm text-slate-600 font-normal leading-relaxed text-center">
+                            {item.ram}
+                          </p>
+                        )}
+                        {item.ssd && (
+                          <p className="text-xs md:text-sm text-slate-600 font-normal leading-relaxed text-center">
+                            {item.ssd}
+                          </p>
+                        )}
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Price and CTA Button */}
+                  <div className="mt-2 pt-3 border-t border-slate-100 flex flex-col items-center text-center">
+                    <div className="text-2xl md:text-3xl font-bold text-slate-900 tracking-tight mb-4 text-center">
+                      {item.price}
+                    </div>
+                    <Link
+                      to={item.link}
+                      className="w-full py-3.5 px-4 bg-[#0d1527] hover:bg-slate-900 active:scale-[0.99] text-white font-bold text-sm rounded-xl flex items-center justify-center gap-2 transition-all shadow-sm group/btn text-center"
+                    >
+                      <span>View Build</span>
+                      <ArrowRight size={16} className="group-hover/btn:translate-x-1 transition-transform" />
+                    </Link>
+                  </div>
+                </div>
+              ))}
+            </div>
           </div>
-        </div>
-      </section>
+        </section>
+      )}
 
       {/* WHAT WE DO / Support Beyond the Purchase Section */}
       <section className="bg-[#f8fafc] py-14 md:py-20 border-t border-slate-100 font-sans text-left">
