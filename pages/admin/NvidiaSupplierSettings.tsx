@@ -1,7 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import {
   Save,
-  RotateCcw,
   Plus,
   Trash2,
   MoveUp,
@@ -21,12 +20,12 @@ import {
 } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import { Product, Category, Brand } from '../../types';
+import MeadowLoader from '../../components/MeadowLoader';
 import {
   NvidiaSupplierConfig,
   getNvidiaSupplierConfig,
   fetchNvidiaSupplierConfig,
   saveNvidiaSupplierConfig,
-  resetNvidiaSupplierConfig,
 } from '../../lib/nvidiaSupplierConfig';
 
 const NvidiaSupplierSettingsPage: React.FC = () => {
@@ -143,50 +142,55 @@ const NvidiaSupplierSettingsPage: React.FC = () => {
     showToast('Unsaved changes reverted.', 'info');
   };
 
-  const handleReset = async () => {
-    const def = await resetNvidiaSupplierConfig();
-    setConfig(def);
-    setOriginalConfig(JSON.parse(JSON.stringify(def)));
-    setIsDirty(false);
-    showToast('Nvidia Supplier page reset to default UI design.', 'info');
-  };
-
-  const nvidiaBrandIds = useMemo(() => {
-    return new Set(
-      brands
-        .filter((b) => (b.name || '').trim().toLowerCase() === 'nvidia')
-        .map((b) => String(b.id))
-    );
+  const brandMap = useMemo(() => {
+    const map = new Map<string, string>();
+    brands.forEach((b) => map.set(String(b.id), b.name || ''));
+    return map;
   }, [brands]);
 
-  // Selected product management (only NVIDIA brand products)
+  const categoryMap = useMemo(() => {
+    const map = new Map<string, string>();
+    categories.forEach((c) => map.set(String(c.id), c.name || ''));
+    return map;
+  }, [categories]);
+
+  // Selected product management (purely manual — any product added by admin)
   const selectedProducts = useMemo(() => {
     const map = new Map<string, Product>();
-    allProducts.forEach((p) => {
-      if (p.brand_id && nvidiaBrandIds.has(String(p.brand_id))) {
-        map.set(p.id, p);
-      }
-    });
+    allProducts.forEach((p) => map.set(p.id, p));
     return (config.selectedProductIds || [])
       .map((id) => map.get(id))
       .filter((p): p is Product => Boolean(p));
-  }, [allProducts, nvidiaBrandIds, config.selectedProductIds]);
+  }, [allProducts, config.selectedProductIds]);
 
   const availableCatalog = useMemo(() => {
     const selectedSet = new Set(config.selectedProductIds || []);
+    const q = searchCatalog.trim().toLowerCase();
     return allProducts.filter((p) => {
-      if (!p.brand_id || !nvidiaBrandIds.has(String(p.brand_id))) return false;
       if (selectedSet.has(p.id)) return false;
+      const brandName = (brandMap.get(String(p.brand_id || '')) || '').toLowerCase();
+      const catName = (categoryMap.get(String(p.category_id || '')) || '').toLowerCase();
+      const specsText =
+        typeof p.specs === 'object' && p.specs !== null
+          ? Object.values(p.specs)
+              .filter((v) => typeof v === 'string')
+              .join(' ')
+              .toLowerCase()
+          : '';
       const matchSearch =
-        !searchCatalog.trim() ||
-        p.name.toLowerCase().includes(searchCatalog.trim().toLowerCase());
-      const matchCat = filterCategory === 'all' || p.category_id === filterCategory;
-      const matchBrand = filterBrand === 'all' || p.brand_id === filterBrand;
+        !q ||
+        (p.name || '').toLowerCase().includes(q) ||
+        brandName.includes(q) ||
+        catName.includes(q) ||
+        specsText.includes(q);
+      const matchCat = filterCategory === 'all' || String(p.category_id) === String(filterCategory);
+      const matchBrand = filterBrand === 'all' || String(p.brand_id) === String(filterBrand);
       return matchSearch && matchCat && matchBrand;
     });
   }, [
     allProducts,
-    nvidiaBrandIds,
+    brandMap,
+    categoryMap,
     config.selectedProductIds,
     searchCatalog,
     filterCategory,
@@ -262,15 +266,6 @@ const NvidiaSupplierSettingsPage: React.FC = () => {
             <span>Open Live Page</span>
           </a>
 
-          <button
-            type="button"
-            onClick={handleReset}
-            className="px-4 py-2.5 rounded-xl border border-slate-200 bg-white hover:bg-rose-50 hover:text-rose-600 hover:border-rose-200 text-slate-600 text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
-          >
-            <RotateCcw size={14} />
-            <span>Reset Defaults</span>
-          </button>
-
           {isDirty && (
             <button
               type="button"
@@ -331,7 +326,7 @@ const NvidiaSupplierSettingsPage: React.FC = () => {
           }`}
         >
           <Package size={14} />
-          <span>Featured Products ({config.selectedProductIds.length})</span>
+          <span>Featured Products ({selectedProducts.length})</span>
         </button>
       </div>
 
@@ -655,14 +650,14 @@ const NvidiaSupplierSettingsPage: React.FC = () => {
                   Selected Showcase Products ({selectedProducts.length})
                 </h2>
                 <p className="text-xs text-slate-500 mt-0.5">
-                  Automatically shows all published database products with Brand = NVIDIA. Pick specific NVIDIA products here to control display order.
+                  Choose any products from the catalog to display on the Nvidia Supplier page and reorder or remove them anytime.
                 </p>
               </div>
               {selectedProducts.length > 0 && (
                 <button
                   type="button"
                   onClick={() => updateField('selectedProductIds', [])}
-                  className="text-xs font-semibold text-rose-600 hover:underline cursor-pointer"
+                  className="text-xs font-semibold text-rose-600 hover:underline cursor-pointer shrink-0"
                 >
                   Clear All
                 </button>
@@ -673,10 +668,10 @@ const NvidiaSupplierSettingsPage: React.FC = () => {
               <div className="py-12 px-4 text-center rounded-xl border border-dashed border-slate-200 bg-slate-50/70">
                 <Package size={30} className="mx-auto text-slate-300 mb-2" />
                 <p className="text-xs font-semibold text-slate-700">
-                  Auto-Syncing Brand = NVIDIA
+                  No Featured Products Selected
                 </p>
                 <p className="text-[11px] text-slate-500 mt-1">
-                  All published products whose brand is set to NVIDIA in the database appear automatically.
+                  Click &ldquo;Add&rdquo; next to any product on the right, then click Save Changes to publish.
                 </p>
               </div>
             ) : (
@@ -739,7 +734,11 @@ const NvidiaSupplierSettingsPage: React.FC = () => {
 
           {/* Right: Catalog Picker */}
           <div className="lg:col-span-7 bg-white p-6 rounded-2xl border border-slate-200/80 space-y-4">
-            <h2 className="text-base font-bold text-slate-900">Add Products from Catalog</h2>
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-base font-bold text-slate-900">
+                Add Products from Catalog ({availableCatalog.length})
+              </h2>
+            </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
               <div className="relative sm:col-span-1">
@@ -751,7 +750,7 @@ const NvidiaSupplierSettingsPage: React.FC = () => {
                   type="text"
                   value={searchCatalog}
                   onChange={(e) => setSearchCatalog(e.target.value)}
-                  placeholder="Search RTX, Gigabyte..."
+                  placeholder="Search products..."
                   className="w-full h-9 pl-9 pr-3 bg-slate-50 border border-slate-200 rounded-lg text-xs outline-none focus:border-slate-900"
                 />
               </div>
@@ -784,13 +783,18 @@ const NvidiaSupplierSettingsPage: React.FC = () => {
             </div>
 
             {loadingProducts ? (
-              <div className="py-12 flex items-center justify-center gap-2 text-xs text-slate-400">
-                <Loader2 size={18} className="animate-spin" />
-                <span>Loading catalog...</span>
+              <MeadowLoader fullScreen={false} />
+            ) : availableCatalog.length === 0 ? (
+              <div className="py-12 px-4 text-center rounded-xl border border-dashed border-slate-200 bg-slate-50/70">
+                <Search size={24} className="mx-auto text-slate-300 mb-2" />
+                <p className="text-xs font-semibold text-slate-700">No matching products found</p>
+                <p className="text-[11px] text-slate-500 mt-1">
+                  Try a different search keyword or reset the category and brand filters.
+                </p>
               </div>
             ) : (
-              <div className="space-y-2 max-h-[500px] overflow-y-auto pr-1">
-                {availableCatalog.slice(0, 60).map((p) => (
+              <div className="space-y-2 max-h-[540px] overflow-y-auto pr-1">
+                {availableCatalog.map((p) => (
                   <div
                     key={p.id}
                     className="flex items-center justify-between gap-3 p-2.5 rounded-xl border border-slate-100 hover:border-slate-300 transition-colors"
@@ -810,6 +814,7 @@ const NvidiaSupplierSettingsPage: React.FC = () => {
                       <div className="min-w-0">
                         <p className="text-xs font-semibold text-slate-900 truncate">{p.name}</p>
                         <p className="text-[11px] text-slate-500 tabular-nums">
+                          {brandMap.get(String(p.brand_id || '')) ? `${brandMap.get(String(p.brand_id || ''))} • ` : ''}
                           RM {Number(p.price || 0).toLocaleString('en-MY', { minimumFractionDigits: 2 })}
                         </p>
                       </div>

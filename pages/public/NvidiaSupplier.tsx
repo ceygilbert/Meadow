@@ -77,28 +77,14 @@ const NvidiaSupplierPage: React.FC = () => {
   }, []);
 
   const displayedProducts = useMemo(() => {
-    const nvidiaBrandIds = new Set(
-      brands.filter(isNvidiaBrand).map((b) => String(b.id))
-    );
-    if (nvidiaBrandIds.size === 0) return [];
-
-    const nvidiaProducts = products.filter(
-      (p) => p.brand_id && nvidiaBrandIds.has(String(p.brand_id))
-    );
-
     const selectedIds = config.selectedProductIds || [];
-    if (selectedIds.length === 0) {
-      return nvidiaProducts;
-    }
-
-    const nvidiaMap = new Map<string, Product>();
-    nvidiaProducts.forEach((p) => nvidiaMap.set(p.id, p));
-    const curated = selectedIds
-      .map((id) => nvidiaMap.get(id))
+    if (selectedIds.length === 0) return [];
+    const productMap = new Map<string, Product>();
+    products.forEach((p) => productMap.set(p.id, p));
+    return selectedIds
+      .map((id) => productMap.get(id))
       .filter((p): p is Product => Boolean(p));
-
-    return curated.length > 0 ? curated : nvidiaProducts;
-  }, [products, brands, config.selectedProductIds]);
+  }, [products, config.selectedProductIds]);
 
   const calculateFinalPrice = (p: Product) => {
     if (p.discount_type === 'percentage') {
@@ -323,10 +309,10 @@ const NvidiaSupplierPage: React.FC = () => {
             ) : (
               <div className="py-12 text-center">
                 <p className="text-sm font-semibold text-neutral-300">
-                  No NVIDIA brand products are currently listed.
+                  No featured products have been added yet.
                 </p>
                 <p className="mt-2 text-xs text-neutral-500">
-                  Products assigned to the NVIDIA brand in your catalog will appear here automatically.
+                  Add products in Admin &rarr; Nvidia Supplier Page to showcase them here.
                 </p>
               </div>
             )}
