@@ -42,6 +42,30 @@ export interface ProductVariantGroup {
   options: ProductVariantOption[];
 }
 
+export interface ProductSpecs {
+  Display?: string;
+  Processor?: string;
+  Motherboard?: string;
+  Cooler?: string;
+  Memory?: string;
+  Graphics?: string;
+  Storage?: string;
+  PSU?: string;
+  Case?: string;
+  'Operating System'?: string;
+  Color?: string;
+  'Included Software'?: string;
+  'Included Items'?: string;
+  Security?: string;
+  'Total Weight'?: string;
+  Battery?: string;
+  Ports?: string;
+  'Web Camera'?: string;
+  Keyboard?: string;
+  Wireless?: string;
+  [key: string]: any;
+}
+
 export interface Product {
   id: string;
   name: string;
@@ -61,7 +85,7 @@ export interface Product {
   ddr_type?: 'DDR4' | 'DDR5' | '';
   status?: 'published' | 'unpublished';
   is_published?: boolean;
-  specs: Record<string, any>;
+  specs: ProductSpecs;
   variants?: ProductVariantGroup[];
   is_custom_build: boolean;
   is_customised: boolean;

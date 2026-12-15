@@ -1789,12 +1789,15 @@ const ProductManagement: React.FC = () => {
                         <h4 className="text-xs font-bold uppercase tracking-wider text-slate-900 mb-3">1. SYSTEM SPECIFICATION</h4>
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                           {[
-                            {l: 'PROCESSOR (CPU)', k: 'Processor', placeholder: 'e.g. AMD Ryzen™ 5 7535HS Processor'},
-                            {l: 'GRAPHICS (GPU)', k: 'Graphics', placeholder: 'e.g. AMD Radeon™ 660M'},
                             {l: 'DISPLAY / SCREEN', k: 'Display', placeholder: 'e.g. 15.6-inch, FHD (1920x1080) 144Hz'},
+                            {l: 'PROCESSOR (CPU)', k: 'Processor', placeholder: 'e.g. AMD Ryzen™ 5 7535HS Processor'},
+                            {l: 'MOTHERBOARD', k: 'Motherboard', placeholder: 'e.g. Gigabyte B850M C WIFI7'},
+                            {l: 'COOLER', k: 'Cooler', placeholder: 'e.g. AMD Wraith Stealth / 360mm AIO Liquid Cooler'},
                             {l: 'MEMORY (RAM)', k: 'Memory', placeholder: 'e.g. 16GB DDR5 SO-DIMM, Max 64GB'},
+                            {l: 'GRAPHICS (GPU)', k: 'Graphics', placeholder: 'e.g. AMD Radeon™ 660M'},
                             {l: 'STORAGE (SSD / HDD)', k: 'Storage', placeholder: 'e.g. 512GB M.2 NVMe PCIe 4.0 SSD'},
-                            {l: 'SECURITY', k: 'Security', placeholder: 'e.g. Firmware TPM, Fingerprint'}
+                            {l: 'PSU', k: 'PSU', placeholder: 'e.g. 650W 80+ Bronze (ATX 3.0)'},
+                            {l: 'CASE', k: 'Case', placeholder: 'e.g. ATX Tempered Glass Mid-Tower'}
                           ].map(spec => (
                             <div key={spec.k}>
                               <label className="block text-[11px] font-bold text-slate-500 mb-1 uppercase tracking-wide">{spec.l}</label>
@@ -1819,7 +1822,8 @@ const ProductManagement: React.FC = () => {
                             {l: 'OPERATING SYSTEM', k: 'Operating System', placeholder: 'e.g. Windows 11 Home'},
                             {l: 'COLOR', k: 'Color', placeholder: 'e.g. Misty Grey / Eclipse Gray'},
                             {l: 'INCLUDED SOFTWARE', k: 'Included Software', placeholder: 'e.g. Microsoft Office Home 2024'},
-                            {l: "WHAT'S INCLUDED?", k: 'Included Items', placeholder: 'e.g. Backpack, 65W Power Adapter'}
+                            {l: "WHAT'S INCLUDED?", k: 'Included Items', placeholder: 'e.g. Backpack, 65W Power Adapter'},
+                            {l: 'SECURITY', k: 'Security', placeholder: 'e.g. Firmware TPM, Fingerprint'}
                           ].map(spec => (
                             <div key={spec.k}>
                               <label className="block text-[11px] font-bold text-slate-500 mb-1 uppercase tracking-wide">{spec.l}</label>

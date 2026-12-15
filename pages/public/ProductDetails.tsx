@@ -36,7 +36,10 @@ import {
   FileText,
   Clock,
   RotateCcw,
-  Wrench
+  Wrench,
+  CircuitBoard,
+  Fan,
+  PcCase
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { supabase } from '../../lib/supabase';
@@ -153,6 +156,7 @@ const ProductDetails: React.FC = () => {
 
   const isDesktopOrLaptop = useMemo(() => {
     if (!product) return false;
+    if (product.is_prebuilt) return true;
     const catName = (category?.name || '').toLowerCase();
     const subName = (subcategory?.name || '').toLowerCase();
     const prodName = (product.name || '').toLowerCase();
@@ -191,17 +195,21 @@ const ProductDetails: React.FC = () => {
     return null;
   };
 
-  const sysProcessor = getSpec(['Processor', 'processor', 'CPU', 'cpu']);
-  const sysGraphics = getSpec(['Graphics', 'graphics', 'GPU', 'gpu']);
   const sysDisplay = getSpec(['Display', 'display', 'Screen', 'screen']);
+  const sysProcessor = getSpec(['Processor', 'processor', 'CPU', 'cpu']);
+  const sysMotherboard = getSpec(['Motherboard', 'motherboard', 'Mobo', 'mobo']);
+  const sysCooler = getSpec(['Cooler', 'cooler', 'CPU Cooler', 'Cooling', 'cooling']);
   const sysMemory = getSpec(['Memory', 'memory', 'RAM', 'ram']);
+  const sysGraphics = getSpec(['Graphics', 'graphics', 'GPU', 'gpu']);
   const sysStorage = getSpec(['Storage', 'storage', 'SSD', 'ssd']);
-  const sysSecurity = getSpec(['Security', 'security']);
+  const sysPsu = getSpec(['PSU', 'psu', 'Power Supply', 'power_supply', 'Power Supply Unit']);
+  const sysCase = getSpec(['Case', 'case', 'Chassis', 'chassis']);
 
   const addOS = getSpec(['Operating System', 'OS', 'os']);
   const addColor = (selectedColorVariant && selectedColorVariant.trim()) || getSpec(['Color', 'color']);
   const addSoftware = getSpec(['Included Software', 'Software', 'software']);
   const addIncluded = getSpec(['Included Items', 'Whats Included', "What's Included?", 'Included', 'included']);
+  const addSecurity = getSpec(['Security', 'security']);
 
   const featWeight = getSpec(['Total Weight', 'Weight', 'weight']);
   const featBattery = getSpec(['Battery & Charging', 'Battery', 'battery']);
@@ -210,8 +218,18 @@ const ProductDetails: React.FC = () => {
   const featKeyboard = getSpec(['Keyboard', 'keyboard']);
   const featWireless = getSpec(['Wireless Connectivity', 'Wireless', 'wireless']);
 
-  const hasSystemSpecs = Boolean(sysProcessor || sysGraphics || sysDisplay || sysMemory || sysStorage || sysSecurity);
-  const hasAdditionalInfo = Boolean(addOS || addColor || addSoftware || addIncluded);
+  const hasSystemSpecs = Boolean(
+    sysDisplay ||
+    sysProcessor ||
+    sysMotherboard ||
+    sysCooler ||
+    sysMemory ||
+    sysGraphics ||
+    sysStorage ||
+    sysPsu ||
+    sysCase
+  );
+  const hasAdditionalInfo = Boolean(addOS || addColor || addSoftware || addIncluded || addSecurity);
   const hasFeatureSpecs = Boolean(featWeight || featBattery || featPorts || featCamera || featKeyboard || featWireless);
   const hasAnySpecs = hasSystemSpecs || hasAdditionalInfo || hasFeatureSpecs;
 
@@ -1043,42 +1061,10 @@ const ProductDetails: React.FC = () => {
                         </span>
                       </div>
 
-                      {/* Grid Cards (only render non-empty specs) */}
+                      {/* Grid Cards (only render non-empty specs in sequence: Display > Processor > Motherboard > Cooler > Memory > Graphics > Storage > PSU > Case) */}
                       <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-5">
                         
-                        {/* Processor */}
-                        {sysProcessor && (
-                          <div className="bg-white rounded-2xl p-6 shadow-sm border border-slate-200/70 hover:border-red-500/40 hover:shadow-xl transition-all duration-300 group hover:-translate-y-1 relative overflow-hidden flex flex-col justify-between">
-                            <div className="absolute top-0 left-0 right-0 h-1 bg-red-600 opacity-0 group-hover:opacity-100 transition-opacity"></div>
-                            <div>
-                              <div className="flex items-center gap-3 mb-4">
-                                <div className="w-11 h-11 rounded-xl bg-red-50 text-red-600 flex items-center justify-center group-hover:bg-red-600 group-hover:text-white transition-colors duration-300 shrink-0">
-                                  <Cpu size={22} />
-                                </div>
-                                <span className="text-red-600 font-bold text-lg md:text-2xl tracking-tight">Processor</span>
-                              </div>
-                              <p className="text-slate-900 font-bold text-sm md:text-base leading-snug">{sysProcessor}</p>
-                            </div>
-                          </div>
-                        )}
-
-                        {/* Graphics */}
-                        {sysGraphics && (
-                          <div className="bg-white rounded-2xl p-6 shadow-sm border border-slate-200/70 hover:border-red-500/40 hover:shadow-xl transition-all duration-300 group hover:-translate-y-1 relative overflow-hidden flex flex-col justify-between">
-                            <div className="absolute top-0 left-0 right-0 h-1 bg-red-600 opacity-0 group-hover:opacity-100 transition-opacity"></div>
-                            <div>
-                              <div className="flex items-center gap-3 mb-4">
-                                <div className="w-11 h-11 rounded-xl bg-red-50 text-red-600 flex items-center justify-center group-hover:bg-red-600 group-hover:text-white transition-colors duration-300 shrink-0">
-                                  <Monitor size={22} />
-                                </div>
-                                <span className="text-red-600 font-bold text-lg md:text-2xl tracking-tight">Graphics</span>
-                              </div>
-                              <p className="text-slate-900 font-bold text-sm md:text-base leading-snug">{sysGraphics}</p>
-                            </div>
-                          </div>
-                        )}
-
-                        {/* Display */}
+                        {/* 1. Display / Screen */}
                         {sysDisplay && (
                           <div className="bg-white rounded-2xl p-6 shadow-sm border border-slate-200/70 hover:border-red-500/40 hover:shadow-xl transition-all duration-300 group hover:-translate-y-1 relative overflow-hidden flex flex-col justify-between">
                             <div className="absolute top-0 left-0 right-0 h-1 bg-red-600 opacity-0 group-hover:opacity-100 transition-opacity"></div>
@@ -1094,7 +1080,55 @@ const ProductDetails: React.FC = () => {
                           </div>
                         )}
 
-                        {/* Memory */}
+                        {/* 2. Processor */}
+                        {sysProcessor && (
+                          <div className="bg-white rounded-2xl p-6 shadow-sm border border-slate-200/70 hover:border-red-500/40 hover:shadow-xl transition-all duration-300 group hover:-translate-y-1 relative overflow-hidden flex flex-col justify-between">
+                            <div className="absolute top-0 left-0 right-0 h-1 bg-red-600 opacity-0 group-hover:opacity-100 transition-opacity"></div>
+                            <div>
+                              <div className="flex items-center gap-3 mb-4">
+                                <div className="w-11 h-11 rounded-xl bg-red-50 text-red-600 flex items-center justify-center group-hover:bg-red-600 group-hover:text-white transition-colors duration-300 shrink-0">
+                                  <Cpu size={22} />
+                                </div>
+                                <span className="text-red-600 font-bold text-lg md:text-2xl tracking-tight">Processor</span>
+                              </div>
+                              <p className="text-slate-900 font-bold text-sm md:text-base leading-snug">{sysProcessor}</p>
+                            </div>
+                          </div>
+                        )}
+
+                        {/* 3. Motherboard */}
+                        {sysMotherboard && (
+                          <div className="bg-white rounded-2xl p-6 shadow-sm border border-slate-200/70 hover:border-red-500/40 hover:shadow-xl transition-all duration-300 group hover:-translate-y-1 relative overflow-hidden flex flex-col justify-between">
+                            <div className="absolute top-0 left-0 right-0 h-1 bg-red-600 opacity-0 group-hover:opacity-100 transition-opacity"></div>
+                            <div>
+                              <div className="flex items-center gap-3 mb-4">
+                                <div className="w-11 h-11 rounded-xl bg-red-50 text-red-600 flex items-center justify-center group-hover:bg-red-600 group-hover:text-white transition-colors duration-300 shrink-0">
+                                  <CircuitBoard size={22} />
+                                </div>
+                                <span className="text-red-600 font-bold text-lg md:text-2xl tracking-tight">Motherboard</span>
+                              </div>
+                              <p className="text-slate-900 font-bold text-sm md:text-base leading-snug">{sysMotherboard}</p>
+                            </div>
+                          </div>
+                        )}
+
+                        {/* 4. Cooler */}
+                        {sysCooler && (
+                          <div className="bg-white rounded-2xl p-6 shadow-sm border border-slate-200/70 hover:border-red-500/40 hover:shadow-xl transition-all duration-300 group hover:-translate-y-1 relative overflow-hidden flex flex-col justify-between">
+                            <div className="absolute top-0 left-0 right-0 h-1 bg-red-600 opacity-0 group-hover:opacity-100 transition-opacity"></div>
+                            <div>
+                              <div className="flex items-center gap-3 mb-4">
+                                <div className="w-11 h-11 rounded-xl bg-red-50 text-red-600 flex items-center justify-center group-hover:bg-red-600 group-hover:text-white transition-colors duration-300 shrink-0">
+                                  <Fan size={22} />
+                                </div>
+                                <span className="text-red-600 font-bold text-lg md:text-2xl tracking-tight">Cooler</span>
+                              </div>
+                              <p className="text-slate-900 font-bold text-sm md:text-base leading-snug">{sysCooler}</p>
+                            </div>
+                          </div>
+                        )}
+
+                        {/* 5. Memory */}
                         {sysMemory && (
                           <div className="bg-white rounded-2xl p-6 shadow-sm border border-slate-200/70 hover:border-red-500/40 hover:shadow-xl transition-all duration-300 group hover:-translate-y-1 relative overflow-hidden flex flex-col justify-between">
                             <div className="absolute top-0 left-0 right-0 h-1 bg-red-600 opacity-0 group-hover:opacity-100 transition-opacity"></div>
@@ -1110,7 +1144,23 @@ const ProductDetails: React.FC = () => {
                           </div>
                         )}
 
-                        {/* Storage */}
+                        {/* 6. Graphics (GPU) */}
+                        {sysGraphics && (
+                          <div className="bg-white rounded-2xl p-6 shadow-sm border border-slate-200/70 hover:border-red-500/40 hover:shadow-xl transition-all duration-300 group hover:-translate-y-1 relative overflow-hidden flex flex-col justify-between">
+                            <div className="absolute top-0 left-0 right-0 h-1 bg-red-600 opacity-0 group-hover:opacity-100 transition-opacity"></div>
+                            <div>
+                              <div className="flex items-center gap-3 mb-4">
+                                <div className="w-11 h-11 rounded-xl bg-red-50 text-red-600 flex items-center justify-center group-hover:bg-red-600 group-hover:text-white transition-colors duration-300 shrink-0">
+                                  <Monitor size={22} />
+                                </div>
+                                <span className="text-red-600 font-bold text-lg md:text-2xl tracking-tight">Graphics</span>
+                              </div>
+                              <p className="text-slate-900 font-bold text-sm md:text-base leading-snug">{sysGraphics}</p>
+                            </div>
+                          </div>
+                        )}
+
+                        {/* 7. Storage */}
                         {sysStorage && (
                           <div className="bg-white rounded-2xl p-6 shadow-sm border border-slate-200/70 hover:border-red-500/40 hover:shadow-xl transition-all duration-300 group hover:-translate-y-1 relative overflow-hidden flex flex-col justify-between">
                             <div className="absolute top-0 left-0 right-0 h-1 bg-red-600 opacity-0 group-hover:opacity-100 transition-opacity"></div>
@@ -1126,18 +1176,34 @@ const ProductDetails: React.FC = () => {
                           </div>
                         )}
 
-                        {/* Security */}
-                        {sysSecurity && (
+                        {/* 8. PSU */}
+                        {sysPsu && (
                           <div className="bg-white rounded-2xl p-6 shadow-sm border border-slate-200/70 hover:border-red-500/40 hover:shadow-xl transition-all duration-300 group hover:-translate-y-1 relative overflow-hidden flex flex-col justify-between">
                             <div className="absolute top-0 left-0 right-0 h-1 bg-red-600 opacity-0 group-hover:opacity-100 transition-opacity"></div>
                             <div>
                               <div className="flex items-center gap-3 mb-4">
                                 <div className="w-11 h-11 rounded-xl bg-red-50 text-red-600 flex items-center justify-center group-hover:bg-red-600 group-hover:text-white transition-colors duration-300 shrink-0">
-                                  <Shield size={22} />
+                                  <Zap size={22} />
                                 </div>
-                                <span className="text-red-600 font-bold text-lg md:text-2xl tracking-tight">Security</span>
+                                <span className="text-red-600 font-bold text-lg md:text-2xl tracking-tight">PSU</span>
                               </div>
-                              <p className="text-slate-900 font-bold text-sm md:text-base leading-snug">{sysSecurity}</p>
+                              <p className="text-slate-900 font-bold text-sm md:text-base leading-snug">{sysPsu}</p>
+                            </div>
+                          </div>
+                        )}
+
+                        {/* 9. Case */}
+                        {sysCase && (
+                          <div className="bg-white rounded-2xl p-6 shadow-sm border border-slate-200/70 hover:border-red-500/40 hover:shadow-xl transition-all duration-300 group hover:-translate-y-1 relative overflow-hidden flex flex-col justify-between">
+                            <div className="absolute top-0 left-0 right-0 h-1 bg-red-600 opacity-0 group-hover:opacity-100 transition-opacity"></div>
+                            <div>
+                              <div className="flex items-center gap-3 mb-4">
+                                <div className="w-11 h-11 rounded-xl bg-red-50 text-red-600 flex items-center justify-center group-hover:bg-red-600 group-hover:text-white transition-colors duration-300 shrink-0">
+                                  <PcCase size={22} />
+                                </div>
+                                <span className="text-red-600 font-bold text-lg md:text-2xl tracking-tight">Case</span>
+                              </div>
+                              <p className="text-slate-900 font-bold text-sm md:text-base leading-snug">{sysCase}</p>
                             </div>
                           </div>
                         )}
@@ -1176,6 +1242,12 @@ const ProductDetails: React.FC = () => {
                           <div className="p-4 rounded-xl bg-slate-50/80 border border-slate-100 hover:bg-slate-100/80 transition-colors">
                             <p className="text-base font-black uppercase tracking-wider text-red-600 mb-1">What's Included?</p>
                             <p className="text-slate-900 text-base">{addIncluded}</p>
+                          </div>
+                        )}
+                        {addSecurity && (
+                          <div className="p-4 rounded-xl bg-slate-50/80 border border-slate-100 hover:bg-slate-100/80 transition-colors">
+                            <p className="text-base font-black uppercase tracking-wider text-red-600 mb-1">Security</p>
+                            <p className="text-slate-900 text-base">{addSecurity}</p>
                           </div>
                         )}
                       </div>
