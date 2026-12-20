@@ -39,7 +39,15 @@ import {
   Wrench,
   CircuitBoard,
   Fan,
-  PcCase
+  PcCase,
+  Table2,
+  MemoryStick,
+  Snowflake,
+  Gpu,
+  Laptop,
+  Palette,
+  AppWindow,
+  PackageCheck
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { supabase } from '../../lib/supabase';
@@ -643,6 +651,47 @@ const ProductDetails: React.FC = () => {
                 {product.description || `${product.name} features high-performance components, optimized thermal cooling, and precision engineering. Ideal for gaming, professional workstations, and high-performance custom desktop systems.`}
              </p>
 
+             {/* Product Details & Specifications Table (Desktop & Laptop only, above reviews) */}
+             {isDesktopOrLaptop && hasSystemSpecs && (
+                <div className="pt-2 pb-1">
+                   <div className="flex items-center gap-2.5 pb-3 border-b border-slate-200/80">
+                      <Table2 size={18} className="text-slate-800 shrink-0" strokeWidth={1.8} />
+                      <h2 className="text-base md:text-lg font-bold text-slate-900 tracking-tight">
+                         Product Details &amp; Specifications
+                      </h2>
+                   </div>
+                   <table className="w-full text-left border-collapse">
+                      <tbody className="divide-y divide-slate-200/80">
+                         {[
+                           { label: 'Display', value: sysDisplay },
+                           { label: 'Processor', value: sysProcessor },
+                           { label: 'Motherboard', value: sysMotherboard },
+                           { label: 'Cooler', value: sysCooler },
+                           { label: 'Memory', value: sysMemory },
+                           { label: 'Graphics', value: sysGraphics },
+                           { label: 'Storage', value: sysStorage },
+                           { label: 'PSU', value: sysPsu },
+                           { label: 'Case', value: sysCase },
+                         ]
+                           .filter((row): row is { label: string; value: string } => Boolean(row.value))
+                           .map((row) => (
+                             <tr key={row.label}>
+                                <th
+                                   scope="row"
+                                   className="w-[38%] sm:w-[34%] py-3 pr-4 align-top text-sm font-medium text-slate-500"
+                                >
+                                   {row.label}
+                                </th>
+                                <td className="py-3 align-top text-sm font-semibold text-slate-900 leading-relaxed">
+                                   {row.value}
+                                </td>
+                             </tr>
+                           ))}
+                      </tbody>
+                   </table>
+                </div>
+             )}
+
              {/* Rating */}
              <div className="flex items-center gap-2 pt-1">
                 <div className="flex text-amber-400 gap-0.5">
@@ -777,11 +826,7 @@ const ProductDetails: React.FC = () => {
       </main>
 
       {/* Product Information & Warranty Information Tabbed Section */}
-      <section className="bg-[#FAF9FB] py-12 md:py-20 border-y border-slate-200/80 font-sans relative overflow-hidden">
-        {/* Subtle background red glow */}
-        <div className="absolute top-0 right-1/4 w-96 h-96 bg-red-500/5 rounded-full blur-3xl pointer-events-none"></div>
-        <div className="absolute bottom-0 left-1/4 w-96 h-96 bg-red-500/5 rounded-full blur-3xl pointer-events-none"></div>
-
+      <section className="bg-white py-12 md:py-20 border-y border-slate-200/80 font-sans relative overflow-hidden">
         <div className="max-w-[1550px] mx-auto px-4 md:px-10 relative z-10">
           {/* Centered Tab Switcher */}
           <div className="max-w-xl mx-auto mb-10 md:mb-12 flex justify-center">
@@ -815,7 +860,7 @@ const ProductDetails: React.FC = () => {
           </div>
 
           {/* Tab Content Container */}
-          <div className="max-w-5xl mx-auto">
+          <div className="w-full">
             <AnimatePresence mode="wait">
               {activeDetailTab === 'product' ? (
                 <motion.div
@@ -828,26 +873,7 @@ const ProductDetails: React.FC = () => {
                   {(() => {
                     const addDetails = product?.additional_details || product?.specs?.additional_details || '';
                     if (!addDetails || !addDetails.trim()) {
-                      return (
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                          {[
-                            { label: 'Thermal Efficiency', val: 'Vortex Airflow Cooling & Optimized Heat Dissipation', icon: Zap },
-                            { label: 'System Logic', val: 'Engineered V-Series Performance Architecture', icon: Cpu },
-                            { label: 'Durability Matrix', val: 'Military-Grade Certified Materials', icon: ShieldCheck },
-                            { label: 'Quality Assurance', val: '100% Genuine Certified Stock & Local Warranty', icon: CheckCircle }
-                          ].map((spec, i) => (
-                            <div key={i} className="flex gap-5 p-5 bg-white rounded-2xl shadow-sm border border-slate-200/80 group hover:border-red-500/40 hover:shadow-md transition-all">
-                              <div className="w-14 h-14 bg-red-50 rounded-xl border border-red-100 flex items-center justify-center text-red-600 group-hover:bg-red-600 group-hover:text-white transition-all shrink-0">
-                                <spec.icon size={24} />
-                              </div>
-                              <div className="space-y-1">
-                                <p className="text-xs font-black uppercase tracking-wider text-red-600">{spec.label}</p>
-                                <p className="text-base font-bold text-slate-900 tracking-tight leading-snug">{spec.val}</p>
-                              </div>
-                            </div>
-                          ))}
-                        </div>
-                      );
+                      return null;
                     }
 
                     // Render rich additional details with text paragraphs, bold headers, and images
@@ -1030,10 +1056,13 @@ const ProductDetails: React.FC = () => {
 
       {/* System Specification & Feature Specification Section (For Laptops & Desktops) */}
       {isDesktopOrLaptop && hasAnySpecs && (
-        <section className="bg-[#F6F7FA] py-14 md:py-24 border-y border-slate-200/80 font-sans relative overflow-hidden">
-          {/* Subtle background red gradient glow */}
-          <div className="absolute top-0 right-1/4 w-96 h-96 bg-red-500/5 rounded-full blur-3xl pointer-events-none"></div>
-          <div className="absolute bottom-0 left-1/4 w-96 h-96 bg-red-500/5 rounded-full blur-3xl pointer-events-none"></div>
+        <section className="bg-gradient-to-br from-[#F7F8FC] via-[#FAF6F7] to-[#F3F5FA] py-14 md:py-24 border-y border-slate-200/80 font-sans relative overflow-hidden">
+          {/* Subtle ambient brand glow & dot pattern accents */}
+          <div className="absolute -top-24 right-1/4 w-[420px] h-[420px] bg-red-400/10 rounded-full blur-3xl pointer-events-none"></div>
+          <div className="absolute -bottom-24 left-1/4 w-[420px] h-[420px] bg-rose-300/15 rounded-full blur-3xl pointer-events-none"></div>
+          <div className="absolute top-28 right-0 w-72 h-72 bg-slate-300/20 rounded-full blur-3xl pointer-events-none"></div>
+          <div className="absolute top-8 left-8 w-28 h-24 bg-[radial-gradient(#cbd5e1_1.5px,transparent_1.5px)] [background-size:14px_14px] opacity-60 pointer-events-none hidden md:block"></div>
+          <div className="absolute bottom-8 right-8 w-28 h-24 bg-[radial-gradient(#fecdd3_1.5px,transparent_1.5px)] [background-size:14px_14px] opacity-70 pointer-events-none hidden md:block"></div>
 
           <div className="max-w-[1550px] mx-auto px-4 md:px-10 relative z-10">
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
@@ -1045,9 +1074,9 @@ const ProductDetails: React.FC = () => {
                   {hasSystemSpecs && (
                     <>
                       {/* System Specification Header Box */}
-                      <div className="bg-white rounded-2xl p-6 md:p-8 shadow-sm border border-slate-200/80 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                      <div className="bg-white/85 backdrop-blur-xl rounded-[24px] p-6 md:p-7 shadow-[0_10px_28px_-12px_rgba(15,23,42,0.08)] border border-white/90 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                         <div>
-                          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-red-50 text-red-600 text-[11px] font-black uppercase tracking-widest mb-2 border border-red-100">
+                          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-red-50/90 text-red-600 text-[11px] font-black uppercase tracking-widest mb-2 border border-red-100/80">
                             <Cpu size={14} className="text-red-600" />
                             Hardware Architecture
                           </div>
@@ -1056,202 +1085,232 @@ const ProductDetails: React.FC = () => {
                             System Specification
                           </h2>
                         </div>
-                        <span className="text-xs font-bold uppercase tracking-wider text-slate-400 bg-slate-100 px-3 py-1.5 rounded-lg shrink-0 self-start sm:self-center">
+                        <span className="text-xs font-bold uppercase tracking-wider text-slate-500 bg-white/90 border border-slate-200/70 px-3 py-1.5 rounded-xl shrink-0 self-start sm:self-center shadow-sm">
                           Verified Specs
                         </span>
                       </div>
 
-                      {/* Grid Cards (only render non-empty specs in sequence: Display > Processor > Motherboard > Cooler > Memory > Graphics > Storage > PSU > Case) */}
-                      <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-5">
-                        
-                        {/* 1. Display / Screen */}
-                        {sysDisplay && (
-                          <div className="bg-white rounded-2xl p-6 shadow-sm border border-slate-200/70 hover:border-red-500/40 hover:shadow-xl transition-all duration-300 group hover:-translate-y-1 relative overflow-hidden flex flex-col justify-between">
-                            <div className="absolute top-0 left-0 right-0 h-1 bg-red-600 opacity-0 group-hover:opacity-100 transition-opacity"></div>
-                            <div>
-                              <div className="flex items-center gap-3 mb-4">
-                                <div className="w-11 h-11 rounded-xl bg-red-50 text-red-600 flex items-center justify-center group-hover:bg-red-600 group-hover:text-white transition-colors duration-300 shrink-0">
-                                  <Maximize size={22} />
-                                </div>
-                                <span className="text-red-600 font-bold text-lg md:text-2xl tracking-tight">Display</span>
-                              </div>
-                              <p className="text-slate-900 font-bold text-xs md:text-sm leading-relaxed">{sysDisplay}</p>
-                            </div>
-                          </div>
-                        )}
+                      {/* Pastel Glassmorphism Spec Cards (Sequence: Display > Processor > Motherboard > Cooler > Memory > Graphics > Storage > PSU > Case) */}
+                      <div className={`grid grid-cols-1 sm:grid-cols-2 ${hasFeatureSpecs ? 'xl:grid-cols-3' : 'md:grid-cols-3'} gap-4 md:gap-5`}>
+                        {[
+                          {
+                            label: 'Display',
+                            value: sysDisplay,
+                            icon: Monitor,
+                            iconBg: 'bg-gradient-to-br from-red-100 via-rose-100 to-red-200/80',
+                            iconColor: 'text-red-600',
+                            wavePrimary: 'bg-gradient-to-br from-red-200/65 to-rose-100/55',
+                            waveSecondary: 'bg-gradient-to-tr from-red-100/50 to-rose-200/65',
+                          },
+                          {
+                            label: 'Processor',
+                            value: sysProcessor,
+                            icon: Cpu,
+                            iconBg: 'bg-gradient-to-br from-slate-100 via-slate-200/90 to-red-100/60',
+                            iconColor: 'text-slate-800',
+                            wavePrimary: 'bg-gradient-to-br from-slate-200/70 to-red-100/45',
+                            waveSecondary: 'bg-gradient-to-tr from-slate-100/70 to-slate-200/60',
+                          },
+                          {
+                            label: 'Motherboard',
+                            value: sysMotherboard,
+                            icon: CircuitBoard,
+                            iconBg: 'bg-gradient-to-br from-rose-100 via-red-50 to-rose-200/85',
+                            iconColor: 'text-rose-600',
+                            wavePrimary: 'bg-gradient-to-br from-rose-200/60 to-red-100/50',
+                            waveSecondary: 'bg-gradient-to-tr from-red-50/70 to-rose-200/55',
+                          },
+                          {
+                            label: 'Cooler',
+                            value: sysCooler,
+                            icon: Snowflake,
+                            iconBg: 'bg-gradient-to-br from-slate-100 via-slate-200/80 to-slate-300/60',
+                            iconColor: 'text-slate-700',
+                            wavePrimary: 'bg-gradient-to-br from-slate-200/70 to-slate-100/60',
+                            waveSecondary: 'bg-gradient-to-tr from-rose-100/40 to-slate-200/65',
+                          },
+                          {
+                            label: 'Memory',
+                            value: sysMemory,
+                            icon: MemoryStick,
+                            iconBg: 'bg-gradient-to-br from-red-100 via-red-50 to-rose-200/80',
+                            iconColor: 'text-red-700',
+                            wavePrimary: 'bg-gradient-to-br from-red-200/60 to-rose-100/50',
+                            waveSecondary: 'bg-gradient-to-tr from-rose-100/55 to-red-200/55',
+                          },
+                          {
+                            label: 'Graphics',
+                            value: sysGraphics,
+                            icon: Gpu,
+                            iconBg: 'bg-gradient-to-br from-rose-200/80 via-red-100 to-rose-100',
+                            iconColor: 'text-red-600',
+                            wavePrimary: 'bg-gradient-to-br from-rose-200/70 to-red-200/45',
+                            waveSecondary: 'bg-gradient-to-tr from-red-100/55 to-rose-100/70',
+                          },
+                          {
+                            label: 'Storage',
+                            value: sysStorage,
+                            icon: Database,
+                            iconBg: 'bg-gradient-to-br from-red-50 via-rose-100 to-red-200/70',
+                            iconColor: 'text-rose-700',
+                            wavePrimary: 'bg-gradient-to-br from-rose-100/70 to-red-200/55',
+                            waveSecondary: 'bg-gradient-to-tr from-slate-100/50 to-red-100/60',
+                          },
+                          {
+                            label: 'PSU',
+                            value: sysPsu,
+                            icon: Zap,
+                            iconBg: 'bg-gradient-to-br from-slate-100 via-rose-50 to-red-100/80',
+                            iconColor: 'text-red-600',
+                            wavePrimary: 'bg-gradient-to-br from-red-100/65 to-slate-200/55',
+                            waveSecondary: 'bg-gradient-to-tr from-slate-100/60 to-rose-200/50',
+                          },
+                          {
+                            label: 'Case',
+                            value: sysCase,
+                            icon: PcCase,
+                            iconBg: 'bg-gradient-to-br from-slate-200/85 via-slate-100 to-rose-100/60',
+                            iconColor: 'text-slate-900',
+                            wavePrimary: 'bg-gradient-to-br from-slate-200/75 to-slate-100/55',
+                            waveSecondary: 'bg-gradient-to-tr from-red-100/45 to-slate-200/65',
+                          },
+                        ]
+                          .filter((card) => Boolean(card.value))
+                          .map((card) => {
+                            const IconComponent = card.icon;
+                            return (
+                              <div
+                                key={card.label}
+                                className="group relative overflow-hidden rounded-[24px] bg-white/85 backdrop-blur-xl border border-white/95 shadow-[0_10px_28px_-12px_rgba(15,23,42,0.12),inset_0_1px_1px_rgba(255,255,255,0.95)] hover:shadow-[0_18px_36px_-12px_rgba(220,38,38,0.20),inset_0_1px_1px_rgba(255,255,255,1)] hover:-translate-y-0.5 transition-all duration-300 px-4 py-4 flex items-center gap-4 min-h-[96px]"
+                              >
+                                {/* Layered translucent pastel wave curves matching dashboard aesthetic in brand palette */}
+                                <div className={`pointer-events-none absolute -right-10 -top-12 w-36 h-36 rounded-full ${card.wavePrimary} opacity-80 transition-transform duration-500 group-hover:scale-110`} />
+                                <div className={`pointer-events-none absolute -right-2 -bottom-20 w-48 h-36 rounded-full ${card.waveSecondary} opacity-75 transition-transform duration-500 group-hover:translate-x-1`} />
+                                <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-white/90 via-white/55 to-transparent" />
 
-                        {/* 2. Processor */}
-                        {sysProcessor && (
-                          <div className="bg-white rounded-2xl p-6 shadow-sm border border-slate-200/70 hover:border-red-500/40 hover:shadow-xl transition-all duration-300 group hover:-translate-y-1 relative overflow-hidden flex flex-col justify-between">
-                            <div className="absolute top-0 left-0 right-0 h-1 bg-red-600 opacity-0 group-hover:opacity-100 transition-opacity"></div>
-                            <div>
-                              <div className="flex items-center gap-3 mb-4">
-                                <div className="w-11 h-11 rounded-xl bg-red-50 text-red-600 flex items-center justify-center group-hover:bg-red-600 group-hover:text-white transition-colors duration-300 shrink-0">
-                                  <Cpu size={22} />
+                                {/* Squircle Frosted Icon Tile */}
+                                <div className={`relative z-10 w-14 h-14 rounded-2xl ${card.iconBg} border border-white/90 shadow-[0_8px_18px_-8px_rgba(220,38,38,0.25),inset_0_1px_1px_rgba(255,255,255,0.9)] flex items-center justify-center shrink-0 transition-transform duration-300 group-hover:scale-105`}>
+                                  <IconComponent size={26} strokeWidth={2} className={card.iconColor} />
                                 </div>
-                                <span className="text-red-600 font-bold text-lg md:text-2xl tracking-tight">Processor</span>
-                              </div>
-                              <p className="text-slate-900 font-bold text-sm md:text-base leading-snug">{sysProcessor}</p>
-                            </div>
-                          </div>
-                        )}
 
-                        {/* 3. Motherboard */}
-                        {sysMotherboard && (
-                          <div className="bg-white rounded-2xl p-6 shadow-sm border border-slate-200/70 hover:border-red-500/40 hover:shadow-xl transition-all duration-300 group hover:-translate-y-1 relative overflow-hidden flex flex-col justify-between">
-                            <div className="absolute top-0 left-0 right-0 h-1 bg-red-600 opacity-0 group-hover:opacity-100 transition-opacity"></div>
-                            <div>
-                              <div className="flex items-center gap-3 mb-4">
-                                <div className="w-11 h-11 rounded-xl bg-red-50 text-red-600 flex items-center justify-center group-hover:bg-red-600 group-hover:text-white transition-colors duration-300 shrink-0">
-                                  <CircuitBoard size={22} />
+                                {/* Title & Value */}
+                                <div className="relative z-10 flex-1 min-w-0">
+                                  <h3 className="text-slate-900 font-bold text-base md:text-[17px] leading-tight tracking-tight">
+                                    {card.label}
+                                  </h3>
+                                  <p className="text-slate-600 font-medium text-xs md:text-[13px] leading-snug mt-1 break-words">
+                                    {card.value}
+                                  </p>
                                 </div>
-                                <span className="text-red-600 font-bold text-lg md:text-2xl tracking-tight">Motherboard</span>
-                              </div>
-                              <p className="text-slate-900 font-bold text-sm md:text-base leading-snug">{sysMotherboard}</p>
-                            </div>
-                          </div>
-                        )}
 
-                        {/* 4. Cooler */}
-                        {sysCooler && (
-                          <div className="bg-white rounded-2xl p-6 shadow-sm border border-slate-200/70 hover:border-red-500/40 hover:shadow-xl transition-all duration-300 group hover:-translate-y-1 relative overflow-hidden flex flex-col justify-between">
-                            <div className="absolute top-0 left-0 right-0 h-1 bg-red-600 opacity-0 group-hover:opacity-100 transition-opacity"></div>
-                            <div>
-                              <div className="flex items-center gap-3 mb-4">
-                                <div className="w-11 h-11 rounded-xl bg-red-50 text-red-600 flex items-center justify-center group-hover:bg-red-600 group-hover:text-white transition-colors duration-300 shrink-0">
-                                  <Fan size={22} />
+                                {/* Circular Frosted Chevron */}
+                                <div className="relative z-10 w-8 h-8 rounded-full bg-white/85 backdrop-blur-md border border-white shadow-[0_4px_12px_-4px_rgba(15,23,42,0.14)] flex items-center justify-center text-slate-700 shrink-0 transition-all duration-300 group-hover:bg-red-600 group-hover:text-white group-hover:border-red-600 group-hover:translate-x-0.5">
+                                  <ChevronRight size={15} strokeWidth={2.5} />
                                 </div>
-                                <span className="text-red-600 font-bold text-lg md:text-2xl tracking-tight">Cooler</span>
                               </div>
-                              <p className="text-slate-900 font-bold text-sm md:text-base leading-snug">{sysCooler}</p>
-                            </div>
-                          </div>
-                        )}
-
-                        {/* 5. Memory */}
-                        {sysMemory && (
-                          <div className="bg-white rounded-2xl p-6 shadow-sm border border-slate-200/70 hover:border-red-500/40 hover:shadow-xl transition-all duration-300 group hover:-translate-y-1 relative overflow-hidden flex flex-col justify-between">
-                            <div className="absolute top-0 left-0 right-0 h-1 bg-red-600 opacity-0 group-hover:opacity-100 transition-opacity"></div>
-                            <div>
-                              <div className="flex items-center gap-3 mb-4">
-                                <div className="w-11 h-11 rounded-xl bg-red-50 text-red-600 flex items-center justify-center group-hover:bg-red-600 group-hover:text-white transition-colors duration-300 shrink-0">
-                                  <HardDrive size={22} />
-                                </div>
-                                <span className="text-red-600 font-bold text-lg md:text-2xl tracking-tight">Memory</span>
-                              </div>
-                              <p className="text-slate-900 font-bold text-sm md:text-base leading-snug">{sysMemory}</p>
-                            </div>
-                          </div>
-                        )}
-
-                        {/* 6. Graphics (GPU) */}
-                        {sysGraphics && (
-                          <div className="bg-white rounded-2xl p-6 shadow-sm border border-slate-200/70 hover:border-red-500/40 hover:shadow-xl transition-all duration-300 group hover:-translate-y-1 relative overflow-hidden flex flex-col justify-between">
-                            <div className="absolute top-0 left-0 right-0 h-1 bg-red-600 opacity-0 group-hover:opacity-100 transition-opacity"></div>
-                            <div>
-                              <div className="flex items-center gap-3 mb-4">
-                                <div className="w-11 h-11 rounded-xl bg-red-50 text-red-600 flex items-center justify-center group-hover:bg-red-600 group-hover:text-white transition-colors duration-300 shrink-0">
-                                  <Monitor size={22} />
-                                </div>
-                                <span className="text-red-600 font-bold text-lg md:text-2xl tracking-tight">Graphics</span>
-                              </div>
-                              <p className="text-slate-900 font-bold text-sm md:text-base leading-snug">{sysGraphics}</p>
-                            </div>
-                          </div>
-                        )}
-
-                        {/* 7. Storage */}
-                        {sysStorage && (
-                          <div className="bg-white rounded-2xl p-6 shadow-sm border border-slate-200/70 hover:border-red-500/40 hover:shadow-xl transition-all duration-300 group hover:-translate-y-1 relative overflow-hidden flex flex-col justify-between">
-                            <div className="absolute top-0 left-0 right-0 h-1 bg-red-600 opacity-0 group-hover:opacity-100 transition-opacity"></div>
-                            <div>
-                              <div className="flex items-center gap-3 mb-4">
-                                <div className="w-11 h-11 rounded-xl bg-red-50 text-red-600 flex items-center justify-center group-hover:bg-red-600 group-hover:text-white transition-colors duration-300 shrink-0">
-                                  <Database size={22} />
-                                </div>
-                                <span className="text-red-600 font-bold text-lg md:text-2xl tracking-tight">Storage</span>
-                              </div>
-                              <p className="text-slate-900 font-bold text-sm md:text-base leading-snug">{sysStorage}</p>
-                            </div>
-                          </div>
-                        )}
-
-                        {/* 8. PSU */}
-                        {sysPsu && (
-                          <div className="bg-white rounded-2xl p-6 shadow-sm border border-slate-200/70 hover:border-red-500/40 hover:shadow-xl transition-all duration-300 group hover:-translate-y-1 relative overflow-hidden flex flex-col justify-between">
-                            <div className="absolute top-0 left-0 right-0 h-1 bg-red-600 opacity-0 group-hover:opacity-100 transition-opacity"></div>
-                            <div>
-                              <div className="flex items-center gap-3 mb-4">
-                                <div className="w-11 h-11 rounded-xl bg-red-50 text-red-600 flex items-center justify-center group-hover:bg-red-600 group-hover:text-white transition-colors duration-300 shrink-0">
-                                  <Zap size={22} />
-                                </div>
-                                <span className="text-red-600 font-bold text-lg md:text-2xl tracking-tight">PSU</span>
-                              </div>
-                              <p className="text-slate-900 font-bold text-sm md:text-base leading-snug">{sysPsu}</p>
-                            </div>
-                          </div>
-                        )}
-
-                        {/* 9. Case */}
-                        {sysCase && (
-                          <div className="bg-white rounded-2xl p-6 shadow-sm border border-slate-200/70 hover:border-red-500/40 hover:shadow-xl transition-all duration-300 group hover:-translate-y-1 relative overflow-hidden flex flex-col justify-between">
-                            <div className="absolute top-0 left-0 right-0 h-1 bg-red-600 opacity-0 group-hover:opacity-100 transition-opacity"></div>
-                            <div>
-                              <div className="flex items-center gap-3 mb-4">
-                                <div className="w-11 h-11 rounded-xl bg-red-50 text-red-600 flex items-center justify-center group-hover:bg-red-600 group-hover:text-white transition-colors duration-300 shrink-0">
-                                  <PcCase size={22} />
-                                </div>
-                                <span className="text-red-600 font-bold text-lg md:text-2xl tracking-tight">Case</span>
-                              </div>
-                              <p className="text-slate-900 font-bold text-sm md:text-base leading-snug">{sysCase}</p>
-                            </div>
-                          </div>
-                        )}
-
+                            );
+                          })}
                       </div>
                     </>
                   )}
 
-                  {/* Additional Information Box */}
+                  {/* Additional Information Box (Matches System Specification pastel glassmorphism pattern) */}
                   {hasAdditionalInfo && (
-                    <div className="bg-white rounded-2xl p-6 md:p-8 shadow-sm border border-slate-200/80">
-                      <div className="flex items-center gap-3 pb-4 border-b border-slate-100 mb-6">
-                        <span className="w-2.5 h-6 md:h-8 bg-red-600 rounded-full inline-block shrink-0"></span>
-                        <h3 className="text-xl md:text-3xl font-bold text-slate-900 tracking-tight">Additional Information</h3>
+                    <>
+                      <div className="bg-white/85 backdrop-blur-xl rounded-[24px] p-6 md:p-7 shadow-[0_10px_28px_-12px_rgba(15,23,42,0.08)] border border-white/90 flex flex-col sm:flex-row sm:items-center justify-between gap-4 mt-2">
+                        <div>
+                          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-red-50/90 text-red-600 text-[11px] font-black uppercase tracking-widest mb-2 border border-red-100/80">
+                            <FileText size={14} className="text-red-600" />
+                            System Overview
+                          </div>
+                          <h3 className="text-xl md:text-3xl font-bold text-slate-900 tracking-tight flex items-center gap-3">
+                            <span className="w-2.5 h-6 md:h-8 bg-red-600 rounded-full inline-block shrink-0"></span>
+                            Additional Information
+                          </h3>
+                        </div>
                       </div>
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                        {addOS && (
-                          <div className="p-4 rounded-xl bg-slate-50/80 border border-slate-100 hover:bg-slate-100/80 transition-colors">
-                            <p className="text-base font-black uppercase tracking-wider text-red-600 mb-1">Operating System</p>
-                            <p className="text-slate-900 text-base">{addOS}</p>
-                          </div>
-                        )}
-                        {addColor && (
-                          <div className="p-4 rounded-xl bg-slate-50/80 border border-slate-100 hover:bg-slate-100/80 transition-colors">
-                            <p className="text-base font-black uppercase tracking-wider text-red-600 mb-1">Color</p>
-                            <p className="text-slate-900 text-base">{addColor}</p>
-                          </div>
-                        )}
-                        {addSoftware && (
-                          <div className="p-4 rounded-xl bg-slate-50/80 border border-slate-100 hover:bg-slate-100/80 transition-colors">
-                            <p className="text-base font-black uppercase tracking-wider text-red-600 mb-1">Included Software</p>
-                            <p className="text-slate-900 text-base">{addSoftware}</p>
-                          </div>
-                        )}
-                        {addIncluded && (
-                          <div className="p-4 rounded-xl bg-slate-50/80 border border-slate-100 hover:bg-slate-100/80 transition-colors">
-                            <p className="text-base font-black uppercase tracking-wider text-red-600 mb-1">What's Included?</p>
-                            <p className="text-slate-900 text-base">{addIncluded}</p>
-                          </div>
-                        )}
-                        {addSecurity && (
-                          <div className="p-4 rounded-xl bg-slate-50/80 border border-slate-100 hover:bg-slate-100/80 transition-colors">
-                            <p className="text-base font-black uppercase tracking-wider text-red-600 mb-1">Security</p>
-                            <p className="text-slate-900 text-base">{addSecurity}</p>
-                          </div>
-                        )}
+
+                      <div className={`grid grid-cols-1 sm:grid-cols-2 ${hasFeatureSpecs ? 'xl:grid-cols-3' : 'md:grid-cols-3'} gap-4 md:gap-5`}>
+                        {[
+                          {
+                            label: 'Operating System',
+                            value: addOS,
+                            icon: Laptop,
+                            iconBg: 'bg-gradient-to-br from-red-100 via-rose-100 to-red-200/80',
+                            iconColor: 'text-red-600',
+                            wavePrimary: 'bg-gradient-to-br from-red-200/65 to-rose-100/55',
+                            waveSecondary: 'bg-gradient-to-tr from-red-100/50 to-rose-200/65',
+                          },
+                          {
+                            label: 'Color',
+                            value: addColor,
+                            icon: Palette,
+                            iconBg: 'bg-gradient-to-br from-rose-100 via-red-50 to-rose-200/85',
+                            iconColor: 'text-rose-600',
+                            wavePrimary: 'bg-gradient-to-br from-rose-200/60 to-red-100/50',
+                            waveSecondary: 'bg-gradient-to-tr from-red-50/70 to-rose-200/55',
+                          },
+                          {
+                            label: 'Included Software',
+                            value: addSoftware,
+                            icon: AppWindow,
+                            iconBg: 'bg-gradient-to-br from-slate-100 via-slate-200/90 to-red-100/60',
+                            iconColor: 'text-slate-800',
+                            wavePrimary: 'bg-gradient-to-br from-slate-200/70 to-red-100/45',
+                            waveSecondary: 'bg-gradient-to-tr from-slate-100/70 to-slate-200/60',
+                          },
+                          {
+                            label: "What's Included?",
+                            value: addIncluded,
+                            icon: PackageCheck,
+                            iconBg: 'bg-gradient-to-br from-red-50 via-rose-100 to-red-200/70',
+                            iconColor: 'text-rose-700',
+                            wavePrimary: 'bg-gradient-to-br from-rose-100/70 to-red-200/55',
+                            waveSecondary: 'bg-gradient-to-tr from-slate-100/50 to-red-100/60',
+                          },
+                          {
+                            label: 'Security',
+                            value: addSecurity,
+                            icon: Shield,
+                            iconBg: 'bg-gradient-to-br from-slate-200/85 via-slate-100 to-rose-100/60',
+                            iconColor: 'text-slate-900',
+                            wavePrimary: 'bg-gradient-to-br from-slate-200/75 to-slate-100/55',
+                            waveSecondary: 'bg-gradient-to-tr from-red-100/45 to-slate-200/65',
+                          },
+                        ]
+                          .filter((card) => Boolean(card.value))
+                          .map((card) => {
+                            const IconComponent = card.icon;
+                            return (
+                              <div
+                                key={card.label}
+                                className="group relative overflow-hidden rounded-[24px] bg-white/85 backdrop-blur-xl border border-white/95 shadow-[0_10px_28px_-12px_rgba(15,23,42,0.12),inset_0_1px_1px_rgba(255,255,255,0.95)] hover:shadow-[0_18px_36px_-12px_rgba(220,38,38,0.20),inset_0_1px_1px_rgba(255,255,255,1)] hover:-translate-y-0.5 transition-all duration-300 px-4 py-4 flex items-center gap-4 min-h-[96px]"
+                              >
+                                <div className={`pointer-events-none absolute -right-10 -top-12 w-36 h-36 rounded-full ${card.wavePrimary} opacity-80 transition-transform duration-500 group-hover:scale-110`} />
+                                <div className={`pointer-events-none absolute -right-2 -bottom-20 w-48 h-36 rounded-full ${card.waveSecondary} opacity-75 transition-transform duration-500 group-hover:translate-x-1`} />
+                                <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-white/90 via-white/55 to-transparent" />
+
+                                <div className={`relative z-10 w-14 h-14 rounded-2xl ${card.iconBg} border border-white/90 shadow-[0_8px_18px_-8px_rgba(220,38,38,0.25),inset_0_1px_1px_rgba(255,255,255,0.9)] flex items-center justify-center shrink-0 transition-transform duration-300 group-hover:scale-105`}>
+                                  <IconComponent size={26} strokeWidth={2} className={card.iconColor} />
+                                </div>
+
+                                <div className="relative z-10 flex-1 min-w-0">
+                                  <h4 className="text-slate-900 font-bold text-base md:text-[17px] leading-tight tracking-tight">
+                                    {card.label}
+                                  </h4>
+                                  <p className="text-slate-600 font-medium text-xs md:text-[13px] leading-snug mt-1 break-words">
+                                    {card.value}
+                                  </p>
+                                </div>
+
+                                <div className="relative z-10 w-8 h-8 rounded-full bg-white/85 backdrop-blur-md border border-white shadow-[0_4px_12px_-4px_rgba(15,23,42,0.14)] flex items-center justify-center text-slate-700 shrink-0 transition-all duration-300 group-hover:bg-red-600 group-hover:text-white group-hover:border-red-600 group-hover:translate-x-0.5">
+                                  <ChevronRight size={15} strokeWidth={2.5} />
+                                </div>
+                              </div>
+                            );
+                          })}
                       </div>
-                    </div>
+                    </>
                   )}
 
                 </div>

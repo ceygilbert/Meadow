@@ -37,6 +37,11 @@ function createApp() {
   }
   app.use("/uploads", express.static(uploadsDir));
 
+  // Lightweight health check endpoint
+  app.get("/api/health", (_req, res) => {
+    res.json({ status: "ok" });
+  });
+
   // Mount API Routers
   app.use("/api/auth", authRouter);
   app.use("/api/upload", uploadRouter);
@@ -176,6 +181,22 @@ function createApp() {
   return app;
 }
 
+function resolveDevPort(): number {
+  const args = process.argv.slice(2);
+  for (let i = 0; i < args.length; i++) {
+    if (args[i] === "--port" && args[i + 1]) {
+      const parsed = Number(args[i + 1]);
+      if (Number.isFinite(parsed) && parsed > 0) return parsed;
+    } else if (args[i].startsWith("--port=")) {
+      const parsed = Number(args[i].slice("--port=".length));
+      if (Number.isFinite(parsed) && parsed > 0) return parsed;
+    }
+  }
+  const envPort = Number(process.env.PORT);
+  if (Number.isFinite(envPort) && envPort > 0) return envPort;
+  return 3000;
+}
+
 function startServer() {
   const app = createApp();
 
@@ -226,25 +247,36 @@ function startServer() {
     return;
   }
 
-  // Local TypeScript development server (tsx server.ts)
-  (async () => {
-    const { createServer: createViteServer } = await import("vite");
-    const vite = await createViteServer({
-      server: { middlewareMode: true },
-      appType: "spa",
+  // Local TypeScript development server (tsx server.ts):
+  // Bind port immediately so readiness probes succeed right away while Vite finishes initializing.
+  const vitePromise = import("vite")
+    .then(({ createServer: createViteServer }) =>
+      createViteServer({
+        server: { middlewareMode: true, hmr: false },
+        appType: "spa",
+      })
+    )
+    .catch((err) => {
+      console.error("[Server] Failed to initialize Vite dev middleware:", err);
+      throw err;
     });
-    app.use(vite.middlewares);
 
-    const devPort = Number(process.env.PORT) || 3000;
-    app.listen(devPort, "0.0.0.0", () => {
-      console.log(`Server running on http://localhost:${devPort}`);
-    });
+  app.use((req, res, next) => {
+    if (req.path.startsWith("/api/")) {
+      return res.status(404).json({ error: `API route not found: ${req.method} ${req.path}` });
+    }
+    vitePromise
+      .then((vite) => vite.middlewares(req, res, next))
+      .catch(next);
+  });
 
-    testDbConnection().catch((err) => {
-      console.warn("[MySQL] Background startup check failed:", err?.message || err);
-    });
-  })().catch((err) => {
-    console.error("[Server] Failed to start dev server:", err);
+  const devPort = resolveDevPort();
+  app.listen(devPort, "0.0.0.0", () => {
+    console.log(`Server running on http://localhost:${devPort}`);
+  });
+
+  testDbConnection().catch((err) => {
+    console.warn("[MySQL] Background startup check failed:", err?.message || err);
   });
 }
 
