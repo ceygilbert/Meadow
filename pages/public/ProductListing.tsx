@@ -1,6 +1,6 @@
 
 import React, { useEffect, useState, useMemo } from 'react';
-import { useSearchParams, Link, useNavigate } from 'react-router-dom';
+import { useSearchParams, useParams, Link, useNavigate } from 'react-router-dom';
 import { 
   ShoppingCart, 
   Menu, 
@@ -48,6 +48,7 @@ import { useWishlist } from '../../lib/WishlistContext';
 
 const ProductListing: React.FC = () => {
   const [searchParams] = useSearchParams();
+  const { categoryParam } = useParams<{ categoryParam?: string }>();
   const navigate = useNavigate();
   const { user, profile } = useAuth();
   const {
@@ -61,8 +62,15 @@ const ProductListing: React.FC = () => {
   } = useCart();
   const { isInWishlist, toggleWishlist } = useWishlist();
   
-  const categorySlug = searchParams.get('category');
-  const subcategorySlug = searchParams.get('subcategory');
+  const rawCategorySlug = searchParams.get('category') || categoryParam || null;
+  const categorySlug = rawCategorySlug
+    ? (rawCategorySlug.trim().toLowerCase() === 'pc-component'
+        ? 'pc-components'
+        : rawCategorySlug.trim().toLowerCase())
+    : null;
+  const subcategorySlug = searchParams.get('subcategory')
+    ? searchParams.get('subcategory')!.trim().toLowerCase()
+    : null;
 
   const [products, setProducts] = useState<Product[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
@@ -155,15 +163,24 @@ const ProductListing: React.FC = () => {
       if (categorySlug === PREBUILT_CATEGORY_SLUG) {
         allData = allData.filter(p => Boolean(p.is_prebuilt));
       } else if (categorySlug) {
-        const matchedCat = categoriesData.find(c => c.slug === categorySlug);
+        const matchedCat = categoriesData.find(
+          c => (c.slug || '').trim().toLowerCase() === categorySlug ||
+               (c.name || '').trim().toLowerCase() === categorySlug
+        );
         if (matchedCat) {
           allData = allData.filter(p => p.category_id === matchedCat.id);
+        } else {
+          allData = [];
         }
       }
       if (subcategorySlug) {
-        const matchedSub = subcategoriesData.find(s => s.slug === subcategorySlug);
+        const matchedSub = subcategoriesData.find(
+          s => (s.slug || '').trim().toLowerCase() === subcategorySlug
+        );
         if (matchedSub) {
           allData = allData.filter(p => p.subcategory_id === matchedSub.id);
+        } else {
+          allData = [];
         }
       }
 
@@ -177,8 +194,13 @@ const ProductListing: React.FC = () => {
   };
 
   const isPrebuiltCategory = categorySlug === PREBUILT_CATEGORY_SLUG;
-  const currentCategory = categories.find(c => c.slug === categorySlug);
-  const currentSubCategory = subCategories.find(s => s.slug === subcategorySlug);
+  const currentCategory = categories.find(
+    c => (c.slug || '').trim().toLowerCase() === categorySlug ||
+         (c.name || '').trim().toLowerCase() === categorySlug
+  );
+  const currentSubCategory = subCategories.find(
+    s => (s.slug || '').trim().toLowerCase() === subcategorySlug
+  );
 
   const filteredProducts = useMemo(() => {
     let result = [...products];

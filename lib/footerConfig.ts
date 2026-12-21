@@ -73,11 +73,11 @@ export const DEFAULT_FOOTER_CONFIG: FooterConfig = {
       isVisible: true,
       items: [
         { id: "s-1", name: "BUILD YOUR OWN PC", url: "/customised", isVisible: true },
-        { id: "s-2", name: "Desktop", url: "/products?category=Desktop", isVisible: true },
-        { id: "s-3", name: "Display", url: "/products?category=Display", isVisible: true },
-        { id: "s-4", name: "Laptop", url: "/products/laptop", isVisible: true },
-        { id: "s-5", name: "Networking", url: "/products/networking", isVisible: true },
-        { id: "s-6", name: "PC Component", url: "/products/pc-component", isVisible: true },
+        { id: "s-2", name: "Desktop", url: "/products?category=desktop", isVisible: true },
+        { id: "s-3", name: "Display", url: "/products?category=display", isVisible: true },
+        { id: "s-4", name: "Laptop", url: "/products?category=laptop", isVisible: true },
+        { id: "s-5", name: "Networking", url: "/products?category=networking", isVisible: true },
+        { id: "s-6", name: "PC Component", url: "/products?category=pc-components", isVisible: true },
       ],
     },
     {
@@ -138,6 +138,33 @@ function formatParsedConfig(parsed: any): FooterConfig {
       return col;
     });
   }
+
+  const normalizeFooterUrl = (rawUrl: string): string => {
+    const trimmed = String(rawUrl || '').trim();
+    if (!trimmed) return trimmed;
+    const categoryAlias = (slug: string) => {
+      const lower = slug.trim().toLowerCase();
+      if (lower === 'pc-component') return 'pc-components';
+      return lower;
+    };
+    const pathMatch = trimmed.match(/^\/products\/([^/?#]+)$/i);
+    if (pathMatch) {
+      return `/products?category=${categoryAlias(decodeURIComponent(pathMatch[1]))}`;
+    }
+    const queryMatch = trimmed.match(/^\/products\?category=([^&#]+)(.*)$/i);
+    if (queryMatch) {
+      return `/products?category=${categoryAlias(decodeURIComponent(queryMatch[1]))}${queryMatch[2] || ''}`;
+    }
+    return trimmed;
+  };
+
+  finalColumns = finalColumns.map((col: FooterColumn) => ({
+    ...col,
+    items: (col.items || []).map((item) => ({
+      ...item,
+      url: normalizeFooterUrl(item.url),
+    })),
+  }));
 
   return {
     ...DEFAULT_FOOTER_CONFIG,

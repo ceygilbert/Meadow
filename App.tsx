@@ -70,6 +70,7 @@ const AppContent: React.FC = () => {
       <Route path="/categories" element={<Categories />} />
       <Route path="/brands" element={<AllBrands />} />
       <Route path="/products" element={<ProductListing />} />
+      <Route path="/products/:categoryParam" element={<ProductListing />} />
       <Route path="/product/:slug" element={<ProductDetails />} />
       <Route path="/stores" element={<StoreLocator />} />
       <Route path="/our-stores" element={<OurStores />} />
@@ -93,6 +94,7 @@ const AppContent: React.FC = () => {
       <Route path="/checkout-light" element={<LightCheckout />} />
       <Route path="/order-success" element={<OrderSuccess />} />
       <Route path="/terms" element={<TermsOfUse />} />
+      <Route path="/warranty" element={<TermsOfUse />} />
       <Route path="/product-policy" element={<ProductPolicy />} />
       
       <Route 
