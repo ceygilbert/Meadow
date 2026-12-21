@@ -63,6 +63,8 @@ const BOOLEAN_COLUMNS = new Set([
   'is_Featured',
   'is_Promo',
   'is_prebuilt',
+  'is_new_arrival',
+  'is_best_seller',
   'on_list',
   'is_active',
 ]);
@@ -534,6 +536,14 @@ apiRouter.get('/products', async (req: Request, res: Response) => {
 
     if (req.query.prebuilt === 'true' || req.query.prebuilt === '1') {
       sql += ` AND p.is_prebuilt = 1`;
+    }
+
+    if (req.query.new_arrival === 'true' || req.query.new_arrival === '1') {
+      sql += ` AND p.is_new_arrival = 1`;
+    }
+
+    if (req.query.best_seller === 'true' || req.query.best_seller === '1') {
+      sql += ` AND p.is_best_seller = 1`;
     }
 
     if (search) {

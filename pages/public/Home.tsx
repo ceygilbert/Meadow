@@ -332,11 +332,12 @@ const Home: React.FC = () => {
 
   const distributeProducts = (allProducts: (Product & { categories?: any })[]) => {
     setTrendingProducts(allProducts);
-    const featured = allProducts.filter(p => p.is_featured === true);
-    setFeaturedProducts(featured.length > 0 ? featured : allProducts.slice(0, 12));
-    const promo = allProducts.filter(p => p.is_Promo === true);
+    const bestSellers = allProducts.filter(p => Boolean(p.is_best_seller));
+    setFeaturedProducts(bestSellers);
+    const promo = allProducts.filter(p => Boolean(p.is_Promo));
     setPromoProducts(promo);
-    setNewArrivalProducts(allProducts.slice(0, 12));
+    const newArrivals = allProducts.filter(p => Boolean(p.is_new_arrival));
+    setNewArrivalProducts(newArrivals);
 
     const laptops = allProducts.filter(p => 
       p.categories?.name?.toLowerCase().includes('laptop') || 
@@ -944,164 +945,170 @@ const Home: React.FC = () => {
         </div>
       </section>
 
-      {/* THE COLLECTION Section */}
-      <section className="bg-[#FAF9FB] pt-8 md:pt-12 pb-4 md:pb-6 overflow-hidden border-t border-slate-50">
-        <div className="max-w-[1440px] mx-auto px-4 md:px-10">
-          <div className="flex items-center justify-between mb-8">
-             <div className="flex flex-col">
-                <h2 className="text-xl md:text-3xl font-black text-slate-900 tracking-tighter uppercase leading-none mb-3">BEST SELLERS</h2>
-                <p className="text-sm text-slate-500 font-medium">The products customers shop most at Meadow.</p>
-             </div>
-             <div className="hidden md:flex gap-4">
-                <button 
-                  onClick={() => scrollCollection('left')}
-                  className="w-14 h-14 rounded-full border border-slate-200 flex items-center justify-center text-slate-400 hover:text-slate-900 transition-all"
-                >
-                  <ChevronLeft size={22} />
-                </button>
-                <button 
-                  onClick={() => scrollCollection('right')}
-                  className="w-14 h-14 rounded-full border border-slate-200 flex items-center justify-center text-slate-400 hover:text-slate-900 transition-all"
-                >
-                  <ChevronRight size={22} />
-                </button>
-             </div>
-          </div>
+      {/* BEST SELLERS Section */}
+      {featuredProducts.length > 0 && (
+        <section className="bg-[#FAF9FB] pt-8 md:pt-12 pb-4 md:pb-6 overflow-hidden border-t border-slate-50">
+          <div className="max-w-[1440px] mx-auto px-4 md:px-10">
+            <div className="flex items-center justify-between mb-8">
+               <div className="flex flex-col">
+                  <h2 className="text-xl md:text-3xl font-black text-slate-900 tracking-tighter uppercase leading-none mb-3">BEST SELLERS</h2>
+                  <p className="text-sm text-slate-500 font-medium">The products customers shop most at Meadow.</p>
+               </div>
+               <div className="hidden md:flex gap-4">
+                  <button 
+                    onClick={() => scrollCollection('left')}
+                    className="w-14 h-14 rounded-full border border-slate-200 flex items-center justify-center text-slate-400 hover:text-slate-900 transition-all"
+                  >
+                    <ChevronLeft size={22} />
+                  </button>
+                  <button 
+                    onClick={() => scrollCollection('right')}
+                    className="w-14 h-14 rounded-full border border-slate-200 flex items-center justify-center text-slate-400 hover:text-slate-900 transition-all"
+                  >
+                    <ChevronRight size={22} />
+                  </button>
+               </div>
+            </div>
 
-          <div 
-            ref={collectionRef}
-            className="flex gap-6 md:gap-10 overflow-x-auto snap-x snap-mandatory scrollbar-hide pb-10 -mb-10"
-          >
-            {/* Product Cards */}
-            {featuredProducts.map((p) => (
-              <Link key={p.id} to={`/product/${p.slug}`} className="!w-[18.4117647059rem] h-[330px] sm:h-[360px] md:h-[400px] bg-white rounded-2xl p-4 md:p-6 relative flex flex-col group transition-all duration-500 hover:shadow-2xl snap-start border border-slate-100 flex-shrink-0">
-                 <button 
-                    onClick={(e) => toggleWishlist(p, e)}
-                    className={`absolute top-4 right-4 w-8 h-8 rounded-full border transition-all duration-300 flex items-center justify-center z-10 cursor-pointer shadow-sm hover:scale-110 active:scale-90 ${isInWishlist(p.id) ? "bg-rose-50 border-rose-200 text-rose-600" : "bg-white border-slate-100 text-slate-400 hover:text-rose-500 hover:border-rose-100"}`}
-                    title={isInWishlist(p.id) ? 'Remove from wishlist' : 'Add to wishlist'}
-                    aria-label={isInWishlist(p.id) ? 'Remove from wishlist' : 'Add to wishlist'}
-                 >
-                    <Heart size={14} className={isInWishlist(p.id) ? 'fill-rose-600 text-rose-600' : ''} />
-                 </button>
-                 <div className="flex-1 rounded-xl overflow-hidden mb-2 md:mb-3 relative flex items-center justify-center">
-                     <img src={p.image_url || undefined} className="w-full h-full object-contain p-2 md:p-3 group-hover:scale-110 transition-transform duration-1000" referrerPolicy="no-referrer" />
-                 </div>
-                 <div className="mb-1">
-                     <h3 className="text-xs font-black text-slate-900 tracking-tight leading-tight mb-0.5 truncate">{p.name}</h3>
-                     <p className="text-[9px] font-black text-slate-400 uppercase tracking-widest">Meadow Tech</p>
-                 </div>
-                 <div>
-                     <span className="text-xs font-black text-slate-900">RM{p.price.toLocaleString()}</span>
-                 </div>
-              </Link>
-            ))}
+            <div 
+              ref={collectionRef}
+              className="flex gap-6 md:gap-10 overflow-x-auto snap-x snap-mandatory scrollbar-hide pb-10 -mb-10"
+            >
+              {/* Product Cards */}
+              {featuredProducts.map((p) => (
+                <Link key={p.id} to={`/product/${p.slug}`} className="!w-[18.4117647059rem] h-[330px] sm:h-[360px] md:h-[400px] bg-white rounded-2xl p-4 md:p-6 relative flex flex-col group transition-all duration-500 hover:shadow-2xl snap-start border border-slate-100 flex-shrink-0">
+                   <button 
+                      onClick={(e) => toggleWishlist(p, e)}
+                      className={`absolute top-4 right-4 w-8 h-8 rounded-full border transition-all duration-300 flex items-center justify-center z-10 cursor-pointer shadow-sm hover:scale-110 active:scale-90 ${isInWishlist(p.id) ? "bg-rose-50 border-rose-200 text-rose-600" : "bg-white border-slate-100 text-slate-400 hover:text-rose-500 hover:border-rose-100"}`}
+                      title={isInWishlist(p.id) ? 'Remove from wishlist' : 'Add to wishlist'}
+                      aria-label={isInWishlist(p.id) ? 'Remove from wishlist' : 'Add to wishlist'}
+                   >
+                      <Heart size={14} className={isInWishlist(p.id) ? 'fill-rose-600 text-rose-600' : ''} />
+                   </button>
+                   <div className="flex-1 rounded-xl overflow-hidden mb-2 md:mb-3 relative flex items-center justify-center">
+                       <img src={p.image_url || undefined} className="w-full h-full object-contain p-2 md:p-3 group-hover:scale-110 transition-transform duration-1000" referrerPolicy="no-referrer" />
+                   </div>
+                   <div className="mb-1">
+                       <h3 className="text-xs font-black text-slate-900 tracking-tight leading-tight mb-0.5 truncate">{p.name}</h3>
+                       <p className="text-[9px] font-black text-slate-400 uppercase tracking-widest">Meadow Tech</p>
+                   </div>
+                   <div>
+                       <span className="text-xs font-black text-slate-900">RM{p.price.toLocaleString()}</span>
+                   </div>
+                </Link>
+              ))}
+            </div>
           </div>
-        </div>
-      </section>
+        </section>
+      )}
 
 
       {/* Promo Products Section */}
-      <section className="py-2 md:py-4 bg-slate-50">
-        <div className="max-w-[1440px] mx-auto px-4 md:px-10">
-          <div className="flex items-center justify-between mb-8">
-            <h2 className="text-xl md:text-3xl font-black text-slate-900 tracking-tighter uppercase leading-none">FEATURED PROMOTION DEALS</h2>
-            <div className="hidden md:flex gap-4">
-                <button 
-                  onClick={() => scrollPromo('left')}
-                  className="w-14 h-14 rounded-full border border-slate-200 flex items-center justify-center text-slate-400 hover:text-slate-900 transition-all"
-                >
-                  <ChevronLeft size={22} />
-                </button>
-                <button 
-                  onClick={() => scrollPromo('right')}
-                  className="w-14 h-14 rounded-full border border-slate-200 flex items-center justify-center text-slate-400 hover:text-slate-900 transition-all"
-                >
-                  <ChevronRight size={22} />
-                </button>
-             </div>
-          </div>
-          <div 
-            ref={promoRef}
-            className="flex gap-6 md:gap-10 overflow-x-auto snap-x snap-mandatory scrollbar-hide pb-10 -mb-10"
-          >
-            {/* Product Cards */}
+      {promoProducts.length > 0 && (
+        <section className="py-2 md:py-4 bg-slate-50">
+          <div className="max-w-[1440px] mx-auto px-4 md:px-10">
+            <div className="flex items-center justify-between mb-8">
+              <h2 className="text-xl md:text-3xl font-black text-slate-900 tracking-tighter uppercase leading-none">FEATURED PROMOTION DEALS</h2>
+              <div className="hidden md:flex gap-4">
+                  <button 
+                    onClick={() => scrollPromo('left')}
+                    className="w-14 h-14 rounded-full border border-slate-200 flex items-center justify-center text-slate-400 hover:text-slate-900 transition-all"
+                  >
+                    <ChevronLeft size={22} />
+                  </button>
+                  <button 
+                    onClick={() => scrollPromo('right')}
+                    className="w-14 h-14 rounded-full border border-slate-200 flex items-center justify-center text-slate-400 hover:text-slate-900 transition-all"
+                  >
+                    <ChevronRight size={22} />
+                  </button>
+               </div>
+            </div>
+            <div 
+              ref={promoRef}
+              className="flex gap-6 md:gap-10 overflow-x-auto snap-x snap-mandatory scrollbar-hide pb-10 -mb-10"
+            >
+              {/* Product Cards */}
 
-            {promoProducts.map((p) => (
-              <Link key={p.id} to={`/product/${p.slug}`} className="!w-[18.4117647059rem] h-[330px] sm:h-[360px] md:h-[400px] bg-white rounded-2xl p-4 md:p-6 relative flex flex-col group transition-all duration-500 hover:shadow-2xl snap-start border border-slate-100 flex-shrink-0">
-                 <button 
-                    onClick={(e) => toggleWishlist(p, e)}
-                    className={`absolute top-4 right-4 w-8 h-8 rounded-full border transition-all duration-300 flex items-center justify-center z-10 cursor-pointer shadow-sm hover:scale-110 active:scale-90 ${isInWishlist(p.id) ? "bg-rose-50 border-rose-200 text-rose-600" : "bg-white border-slate-100 text-slate-400 hover:text-rose-500 hover:border-rose-100"}`}
-                    title={isInWishlist(p.id) ? 'Remove from wishlist' : 'Add to wishlist'}
-                    aria-label={isInWishlist(p.id) ? 'Remove from wishlist' : 'Add to wishlist'}
-                 >
-                    <Heart size={14} className={isInWishlist(p.id) ? 'fill-rose-600 text-rose-600' : ''} />
-                 </button>
-                 <div className="flex-1 rounded-xl overflow-hidden mb-2 md:mb-3 relative flex items-center justify-center">
-                     <img src={p.image_url || undefined} className="w-full h-full object-contain p-2 md:p-3 group-hover:scale-110 transition-transform duration-1000" referrerPolicy="no-referrer" />
-                 </div>
-                 <div className="mb-1">
-                     <h3 className="text-xs font-black text-slate-900 tracking-tight leading-tight mb-0.5 truncate">{p.name}</h3>
-                     <p className="text-[9px] font-black text-slate-400 uppercase tracking-widest">Meadow Tech</p>
-                 </div>
-                 <div>
-                     <span className="text-xs font-black text-slate-900">RM{p.price.toLocaleString()}</span>
-                 </div>
-              </Link>
-            ))}
+              {promoProducts.map((p) => (
+                <Link key={p.id} to={`/product/${p.slug}`} className="!w-[18.4117647059rem] h-[330px] sm:h-[360px] md:h-[400px] bg-white rounded-2xl p-4 md:p-6 relative flex flex-col group transition-all duration-500 hover:shadow-2xl snap-start border border-slate-100 flex-shrink-0">
+                   <button 
+                      onClick={(e) => toggleWishlist(p, e)}
+                      className={`absolute top-4 right-4 w-8 h-8 rounded-full border transition-all duration-300 flex items-center justify-center z-10 cursor-pointer shadow-sm hover:scale-110 active:scale-90 ${isInWishlist(p.id) ? "bg-rose-50 border-rose-200 text-rose-600" : "bg-white border-slate-100 text-slate-400 hover:text-rose-500 hover:border-rose-100"}`}
+                      title={isInWishlist(p.id) ? 'Remove from wishlist' : 'Add to wishlist'}
+                      aria-label={isInWishlist(p.id) ? 'Remove from wishlist' : 'Add to wishlist'}
+                   >
+                      <Heart size={14} className={isInWishlist(p.id) ? 'fill-rose-600 text-rose-600' : ''} />
+                   </button>
+                   <div className="flex-1 rounded-xl overflow-hidden mb-2 md:mb-3 relative flex items-center justify-center">
+                       <img src={p.image_url || undefined} className="w-full h-full object-contain p-2 md:p-3 group-hover:scale-110 transition-transform duration-1000" referrerPolicy="no-referrer" />
+                   </div>
+                   <div className="mb-1">
+                       <h3 className="text-xs font-black text-slate-900 tracking-tight leading-tight mb-0.5 truncate">{p.name}</h3>
+                       <p className="text-[9px] font-black text-slate-400 uppercase tracking-widest">Meadow Tech</p>
+                   </div>
+                   <div>
+                       <span className="text-xs font-black text-slate-900">RM{p.price.toLocaleString()}</span>
+                   </div>
+                </Link>
+              ))}
+            </div>
           </div>
-        </div>
-      </section>
+        </section>
+      )}
 
       {/* New Arrival Section */}
-      <section className="py-6 md:py-10 bg-white">
-        <div className="max-w-[1440px] mx-auto px-4 md:px-10">
-          <div className="flex items-center justify-between mb-8">
-            <h2 className="text-xl md:text-3xl font-black text-slate-900 tracking-tighter uppercase leading-none">New Arrivals</h2>
-            <div className="hidden md:flex gap-4">
-                <button 
-                  onClick={() => scrollNewArrival('left')}
-                  className="w-14 h-14 rounded-full border border-slate-200 flex items-center justify-center text-slate-400 hover:text-slate-900 transition-all"
-                >
-                  <ChevronLeft size={22} />
-                </button>
-                <button 
-                  onClick={() => scrollNewArrival('right')}
-                  className="w-14 h-14 rounded-full border border-slate-200 flex items-center justify-center text-slate-400 hover:text-slate-900 transition-all"
-                >
-                  <ChevronRight size={22} />
-                </button>
-             </div>
+      {newArrivalProducts.length > 0 && (
+        <section className="py-6 md:py-10 bg-white">
+          <div className="max-w-[1440px] mx-auto px-4 md:px-10">
+            <div className="flex items-center justify-between mb-8">
+              <h2 className="text-xl md:text-3xl font-black text-slate-900 tracking-tighter uppercase leading-none">New Arrivals</h2>
+              <div className="hidden md:flex gap-4">
+                  <button 
+                    onClick={() => scrollNewArrival('left')}
+                    className="w-14 h-14 rounded-full border border-slate-200 flex items-center justify-center text-slate-400 hover:text-slate-900 transition-all"
+                  >
+                    <ChevronLeft size={22} />
+                  </button>
+                  <button 
+                    onClick={() => scrollNewArrival('right')}
+                    className="w-14 h-14 rounded-full border border-slate-200 flex items-center justify-center text-slate-400 hover:text-slate-900 transition-all"
+                  >
+                    <ChevronRight size={22} />
+                  </button>
+               </div>
+            </div>
+            <div 
+              ref={newArrivalRef}
+              className="flex gap-6 md:gap-10 overflow-x-auto snap-x snap-mandatory scrollbar-hide pb-10 -mb-10"
+            >
+              {/* Product Cards */}
+              {newArrivalProducts.map((p) => (
+                <Link key={p.id} to={`/product/${p.slug}`} className="!w-[18.4117647059rem] h-[330px] sm:h-[360px] md:h-[400px] bg-slate-50 rounded-2xl p-4 md:p-6 relative flex flex-col group transition-all duration-500 hover:shadow-2xl snap-start border border-slate-100 flex-shrink-0">
+                   <button 
+                      onClick={(e) => toggleWishlist(p, e)}
+                      className={`absolute top-4 right-4 w-8 h-8 rounded-full border transition-all duration-300 flex items-center justify-center z-10 cursor-pointer shadow-sm hover:scale-110 active:scale-90 ${isInWishlist(p.id) ? "bg-rose-50 border-rose-200 text-rose-600" : "bg-white border-slate-100 text-slate-400 hover:text-rose-500 hover:border-rose-100"}`}
+                      title={isInWishlist(p.id) ? 'Remove from wishlist' : 'Add to wishlist'}
+                      aria-label={isInWishlist(p.id) ? 'Remove from wishlist' : 'Add to wishlist'}
+                   >
+                      <Heart size={14} className={isInWishlist(p.id) ? 'fill-rose-600 text-rose-600' : ''} />
+                   </button>
+                   <div className="flex-1 rounded-xl overflow-hidden mb-2 md:mb-3 relative flex items-center justify-center">
+                       <img src={p.image_url || undefined} className="w-full h-full object-contain p-2 md:p-3 group-hover:scale-110 transition-transform duration-1000" referrerPolicy="no-referrer" />
+                   </div>
+                   <div className="mb-1">
+                       <h3 className="text-xs font-black text-slate-900 tracking-tight leading-tight mb-0.5 truncate">{p.name}</h3>
+                       <p className="text-[9px] font-black text-slate-400 uppercase tracking-widest">Meadow Tech</p>
+                   </div>
+                   <div>
+                       <span className="text-xs font-black text-slate-900">RM{p.price.toLocaleString()}</span>
+                   </div>
+                </Link>
+              ))}
+            </div>
           </div>
-          <div 
-            ref={newArrivalRef}
-            className="flex gap-6 md:gap-10 overflow-x-auto snap-x snap-mandatory scrollbar-hide pb-10 -mb-10"
-          >
-            {/* Product Cards */}
-            {newArrivalProducts.map((p) => (
-              <Link key={p.id} to={`/product/${p.slug}`} className="!w-[18.4117647059rem] h-[330px] sm:h-[360px] md:h-[400px] bg-slate-50 rounded-2xl p-4 md:p-6 relative flex flex-col group transition-all duration-500 hover:shadow-2xl snap-start border border-slate-100 flex-shrink-0">
-                 <button 
-                    onClick={(e) => toggleWishlist(p, e)}
-                    className={`absolute top-4 right-4 w-8 h-8 rounded-full border transition-all duration-300 flex items-center justify-center z-10 cursor-pointer shadow-sm hover:scale-110 active:scale-90 ${isInWishlist(p.id) ? "bg-rose-50 border-rose-200 text-rose-600" : "bg-white border-slate-100 text-slate-400 hover:text-rose-500 hover:border-rose-100"}`}
-                    title={isInWishlist(p.id) ? 'Remove from wishlist' : 'Add to wishlist'}
-                    aria-label={isInWishlist(p.id) ? 'Remove from wishlist' : 'Add to wishlist'}
-                 >
-                    <Heart size={14} className={isInWishlist(p.id) ? 'fill-rose-600 text-rose-600' : ''} />
-                 </button>
-                 <div className="flex-1 rounded-xl overflow-hidden mb-2 md:mb-3 relative flex items-center justify-center">
-                     <img src={p.image_url || undefined} className="w-full h-full object-contain p-2 md:p-3 group-hover:scale-110 transition-transform duration-1000" referrerPolicy="no-referrer" />
-                 </div>
-                 <div className="mb-1">
-                     <h3 className="text-xs font-black text-slate-900 tracking-tight leading-tight mb-0.5 truncate">{p.name}</h3>
-                     <p className="text-[9px] font-black text-slate-400 uppercase tracking-widest">Meadow Tech</p>
-                 </div>
-                 <div>
-                     <span className="text-xs font-black text-slate-900">RM{p.price.toLocaleString()}</span>
-                 </div>
-              </Link>
-            ))}
-          </div>
-        </div>
-      </section>
+        </section>
+      )}
 
       {/* PRE-BUILT SYSTEMS Section */}
       {prebuiltPackages.length > 0 && (

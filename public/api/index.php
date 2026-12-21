@@ -488,6 +488,14 @@ if ($method === 'GET' && $route === '/products') {
         if ($prebuilt === 'true' || $prebuilt === '1') {
             $sql .= ' AND p.is_prebuilt = 1';
         }
+        $newArrival = queryParam('new_arrival');
+        if ($newArrival === 'true' || $newArrival === '1') {
+            $sql .= ' AND p.is_new_arrival = 1';
+        }
+        $bestSeller = queryParam('best_seller');
+        if ($bestSeller === 'true' || $bestSeller === '1') {
+            $sql .= ' AND p.is_best_seller = 1';
+        }
         if ($search !== null && $search !== '') {
             $sql .= ' AND (p.name LIKE ? OR p.description LIKE ?)';
             $params[] = '%' . $search . '%';

@@ -66,15 +66,21 @@ export async function testDbConnection(): Promise<boolean> {
       await connection.query('CREATE OR REPLACE VIEW auth_users AS SELECT id, email, password_hash, role, created_at FROM profiles');
     } catch {}
 
-    // Auto-ensure products.is_prebuilt column exists
-    try {
-      const [cols] = await connection.query<any[]>("SHOW COLUMNS FROM `products` LIKE 'is_prebuilt'");
-      if (!Array.isArray(cols) || cols.length === 0) {
-        await connection.query("ALTER TABLE `products` ADD COLUMN `is_prebuilt` TINYINT(1) NOT NULL DEFAULT 0 AFTER `is_Promo`");
-        console.log('[MySQL] Added is_prebuilt column to products table');
+    // Auto-ensure products section flag columns exist
+    for (const [colName, afterCol] of [
+      ['is_prebuilt', 'is_Promo'],
+      ['is_new_arrival', 'is_prebuilt'],
+      ['is_best_seller', 'is_new_arrival'],
+    ] as const) {
+      try {
+        const [cols] = await connection.query<any[]>(`SHOW COLUMNS FROM \`products\` LIKE '${colName}'`);
+        if (!Array.isArray(cols) || cols.length === 0) {
+          await connection.query(`ALTER TABLE \`products\` ADD COLUMN \`${colName}\` TINYINT(1) NOT NULL DEFAULT 0 AFTER \`${afterCol}\``);
+          console.log(`[MySQL] Added ${colName} column to products table`);
+        }
+      } catch (colErr: any) {
+        console.warn(`[MySQL] Could not ensure products.${colName} column:`, colErr?.message || colErr);
       }
-    } catch (colErr: any) {
-      console.warn('[MySQL] Could not ensure products.is_prebuilt column:', colErr?.message || colErr);
     }
 
     connection.release();

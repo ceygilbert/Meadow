@@ -143,7 +143,9 @@ const Footer: React.FC<FooterProps> = ({ theme = 'light', className = '' }) => {
                   {visibleItems.map((item) => {
                     const isUnclickable =
                       item.id === 's-1' ||
+                      item.id === 'sp-2' ||
                       item.name?.trim().toLowerCase() === 'build your own pc' ||
+                      item.name?.trim().toLowerCase() === 'warranty' ||
                       !item.url ||
                       item.url === '#';
                     const isExternal = item.url.startsWith('http://') || item.url.startsWith('https://') || item.url.startsWith('//');

@@ -43,7 +43,8 @@ import {
   MoreHorizontal,
   Tag,
   ChevronDown,
-  EyeOff
+  EyeOff,
+  Award
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { generateProductDescription } from '../../services/geminiService';
@@ -74,7 +75,7 @@ const ProductManagement: React.FC = () => {
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [isBatchDeleting, setIsBatchDeleting] = useState(false);
   const [showBatchDeleteModal, setShowBatchDeleteModal] = useState(false);
-  const [statusFilter, setStatusFilter] = useState<'all' | 'published' | 'unpublished' | 'out_of_stock' | 'prebuilt'>('all');
+  const [statusFilter, setStatusFilter] = useState<'all' | 'published' | 'unpublished' | 'out_of_stock' | 'prebuilt' | 'new_arrival' | 'best_seller' | 'promo'>('all');
   const [brandFilter, setBrandFilter] = useState<string>('all');
   const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('asc');
   const [actionDropdownId, setActionDropdownId] = useState<string | null>(null);
@@ -101,7 +102,10 @@ const ProductManagement: React.FC = () => {
     status: 'published',
     is_custom_build: false,
     is_customised: false,
-    is_prebuilt: false
+    is_prebuilt: false,
+    is_new_arrival: false,
+    is_best_seller: false,
+    is_Promo: false
   });
   const [variantGroups, setVariantGroups] = useState<ProductVariantGroup[]>([]);
   const [variantDrafts, setVariantDrafts] = useState<Record<number, { label: string; priceDelta: string }>>({});
@@ -371,6 +375,9 @@ const ProductManagement: React.FC = () => {
       status: statusVal,
       is_published: isPubVal,
       is_prebuilt: Boolean(formData.is_prebuilt),
+      is_new_arrival: Boolean(formData.is_new_arrival),
+      is_best_seller: Boolean(formData.is_best_seller),
+      is_Promo: Boolean(formData.is_Promo),
     };
 
     const saveToDatabase = async (payloadToSave: any) => {
@@ -405,6 +412,8 @@ const ProductManagement: React.FC = () => {
           if (errMsg.includes('additional_details')) delete safePayload.additional_details;
           if (errMsg.includes('ddr_type')) delete safePayload.ddr_type;
           if (errMsg.includes('is_prebuilt')) delete safePayload.is_prebuilt;
+          if (errMsg.includes('is_new_arrival')) delete safePayload.is_new_arrival;
+          if (errMsg.includes('is_best_seller')) delete safePayload.is_best_seller;
 
           await saveToDatabase(safePayload);
         } else {
@@ -484,19 +493,23 @@ const ProductManagement: React.FC = () => {
     }
   };
 
-  const handleTogglePrebuilt = async (product: Product) => {
+  const handleToggleHomeSectionFlag = async (
+    product: Product,
+    field: 'is_prebuilt' | 'is_new_arrival' | 'is_best_seller' | 'is_Promo',
+    label: string
+  ) => {
     try {
-      const nextPrebuilt = !Boolean(product.is_prebuilt);
+      const nextVal = !Boolean((product as any)[field]);
       const { error } = await supabase
         .from('products')
-        .update({ is_prebuilt: nextPrebuilt })
+        .update({ [field]: nextVal })
         .eq('id', product.id);
       if (error) throw error;
 
-      setProducts(prev => prev.map(p => p.id === product.id ? { ...p, is_prebuilt: nextPrebuilt } : p));
+      setProducts(prev => prev.map(p => p.id === product.id ? { ...p, [field]: nextVal } : p));
     } catch (err: any) {
-      console.error('Failed to toggle pre-built status:', err);
-      alert('Failed to update Pre-built status: ' + err.message);
+      console.error(`Failed to toggle ${label} status:`, err);
+      alert(`Failed to update ${label} status: ` + err.message);
     }
   };
 
@@ -521,7 +534,10 @@ const ProductManagement: React.FC = () => {
       specs: {},
       is_custom_build: false,
       is_customised: false,
-      is_prebuilt: false
+      is_prebuilt: false,
+      is_new_arrival: false,
+      is_best_seller: false,
+      is_Promo: false
     });
     setVariantGroups([]);
     setVariantDrafts({});
@@ -566,7 +582,10 @@ const ProductManagement: React.FC = () => {
       specs: product.specs || {},
       is_custom_build: product.is_custom_build,
       is_customised: product.is_customised,
-      is_prebuilt: Boolean(product.is_prebuilt)
+      is_prebuilt: Boolean(product.is_prebuilt),
+      is_new_arrival: Boolean(product.is_new_arrival),
+      is_best_seller: Boolean(product.is_best_seller),
+      is_Promo: Boolean(product.is_Promo)
     });
     setVariantGroups(getProductVariants(product));
     setVariantDrafts({});
@@ -643,6 +662,9 @@ const ProductManagement: React.FC = () => {
     if (statusFilter === 'unpublished' && pStatus !== 'unpublished') return false;
     if (statusFilter === 'out_of_stock' && (p.stock || 0) > 0) return false;
     if (statusFilter === 'prebuilt' && !p.is_prebuilt) return false;
+    if (statusFilter === 'new_arrival' && !p.is_new_arrival) return false;
+    if (statusFilter === 'best_seller' && !p.is_best_seller) return false;
+    if (statusFilter === 'promo' && !p.is_Promo) return false;
 
     if (brandFilter !== 'all') {
       if (p.brand_id !== brandFilter) return false;
@@ -850,6 +872,9 @@ const ProductManagement: React.FC = () => {
               <option value="unpublished">Unpublished Only</option>
               <option value="out_of_stock">Out of Stock</option>
               <option value="prebuilt">Pre-built PCs Only</option>
+              <option value="new_arrival">New Arrivals Only</option>
+              <option value="best_seller">Best Sellers Only</option>
+              <option value="promo">Featured Promo Deals Only</option>
             </select>
             <SlidersHorizontal size={13} className={`absolute left-3.5 top-1/2 -translate-y-1/2 ${statusFilter !== 'all' ? 'text-slate-900' : 'text-slate-400'} pointer-events-none`} />
             <ChevronDown size={13} className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
@@ -1025,6 +1050,21 @@ const ProductManagement: React.FC = () => {
                                     Pre-built
                                   </span>
                                 )}
+                                {p.is_new_arrival && (
+                                  <span className="inline-flex items-center px-1.5 py-0.5 rounded bg-sky-50 text-sky-600 border border-sky-200/70 text-[10px] font-bold uppercase tracking-wide">
+                                    New Arrival
+                                  </span>
+                                )}
+                                {p.is_best_seller && (
+                                  <span className="inline-flex items-center px-1.5 py-0.5 rounded bg-amber-50 text-amber-700 border border-amber-200/70 text-[10px] font-bold uppercase tracking-wide">
+                                    Best Seller
+                                  </span>
+                                )}
+                                {p.is_Promo && (
+                                  <span className="inline-flex items-center px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200/70 text-[10px] font-bold uppercase tracking-wide">
+                                    Promo Deal
+                                  </span>
+                                )}
                               </div>
                             </div>
                           </div>
@@ -1084,7 +1124,7 @@ const ProductManagement: React.FC = () => {
                           </div>
 
                           {actionDropdownId === p.id && (
-                            <div className="absolute right-6 top-12 w-44 bg-white border border-slate-200/90 rounded-2xl shadow-lg py-1.5 z-20 text-left animate-in fade-in zoom-in-95 duration-100">
+                            <div className="absolute right-6 top-12 w-52 bg-white border border-slate-200/90 rounded-2xl shadow-lg py-1.5 z-20 text-left animate-in fade-in zoom-in-95 duration-100">
                               <button
                                 onClick={() => {
                                   setActionDropdownId(null);
@@ -1107,13 +1147,49 @@ const ProductManagement: React.FC = () => {
                               <button
                                 onClick={() => {
                                   setActionDropdownId(null);
-                                  handleTogglePrebuilt(p);
+                                  handleToggleHomeSectionFlag(p, 'is_prebuilt', 'Pre-built');
                                 }}
                                 className="w-full px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 flex items-center gap-2 transition-colors"
                               >
                                 <Monitor size={13} className={p.is_prebuilt ? 'text-rose-600' : 'text-slate-400'} />
                                 <span className={p.is_prebuilt ? 'text-rose-600' : ''}>
                                   {p.is_prebuilt ? 'Remove Pre-built' : 'Set as Pre-built'}
+                                </span>
+                              </button>
+                              <button
+                                onClick={() => {
+                                  setActionDropdownId(null);
+                                  handleToggleHomeSectionFlag(p, 'is_new_arrival', 'New Arrivals');
+                                }}
+                                className="w-full px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 flex items-center gap-2 transition-colors"
+                              >
+                                <Sparkles size={13} className={p.is_new_arrival ? 'text-sky-600' : 'text-slate-400'} />
+                                <span className={p.is_new_arrival ? 'text-sky-600' : ''}>
+                                  {p.is_new_arrival ? 'Remove New Arrival' : 'Set as New Arrival'}
+                                </span>
+                              </button>
+                              <button
+                                onClick={() => {
+                                  setActionDropdownId(null);
+                                  handleToggleHomeSectionFlag(p, 'is_best_seller', 'Best Sellers');
+                                }}
+                                className="w-full px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 flex items-center gap-2 transition-colors"
+                              >
+                                <Award size={13} className={p.is_best_seller ? 'text-amber-600' : 'text-slate-400'} />
+                                <span className={p.is_best_seller ? 'text-amber-700' : ''}>
+                                  {p.is_best_seller ? 'Remove Best Seller' : 'Set as Best Seller'}
+                                </span>
+                              </button>
+                              <button
+                                onClick={() => {
+                                  setActionDropdownId(null);
+                                  handleToggleHomeSectionFlag(p, 'is_Promo', 'Featured Promotion Deal');
+                                }}
+                                className="w-full px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 flex items-center gap-2 transition-colors"
+                              >
+                                <Tag size={13} className={p.is_Promo ? 'text-emerald-600' : 'text-slate-400'} />
+                                <span className={p.is_Promo ? 'text-emerald-700' : ''}>
+                                  {p.is_Promo ? 'Remove Promo Deal' : 'Set as Promo Deal'}
                                 </span>
                               </button>
                               <button
@@ -1913,7 +1989,7 @@ const ProductManagement: React.FC = () => {
                       </select>
                     </div>
 
-                    <div className="pt-3 border-t border-slate-100">
+                    <div className="pt-3 border-t border-slate-100 space-y-3.5">
                       <div className="flex items-center justify-between gap-3">
                         <div>
                           <label className="block text-xs font-bold uppercase tracking-wider text-slate-700">
@@ -1935,6 +2011,84 @@ const ProductManagement: React.FC = () => {
                           <span
                             className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow-sm ring-0 transition duration-200 ${
                               formData.is_prebuilt ? 'translate-x-5' : 'translate-x-0'
+                            }`}
+                          />
+                        </button>
+                      </div>
+
+                      <div className="flex items-center justify-between gap-3 pt-3 border-t border-slate-100">
+                        <div>
+                          <label className="block text-xs font-bold uppercase tracking-wider text-slate-700">
+                            New Arrivals
+                          </label>
+                          <p className="text-[11px] text-slate-500 mt-0.5 leading-snug">
+                            Show this product in the New Arrivals section on Home.
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          role="switch"
+                          aria-checked={Boolean(formData.is_new_arrival)}
+                          onClick={() => setFormData({ ...formData, is_new_arrival: !formData.is_new_arrival })}
+                          className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 focus:outline-none ${
+                            formData.is_new_arrival ? 'bg-rose-600' : 'bg-slate-200'
+                          }`}
+                        >
+                          <span
+                            className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow-sm ring-0 transition duration-200 ${
+                              formData.is_new_arrival ? 'translate-x-5' : 'translate-x-0'
+                            }`}
+                          />
+                        </button>
+                      </div>
+
+                      <div className="flex items-center justify-between gap-3 pt-3 border-t border-slate-100">
+                        <div>
+                          <label className="block text-xs font-bold uppercase tracking-wider text-slate-700">
+                            Best Sellers
+                          </label>
+                          <p className="text-[11px] text-slate-500 mt-0.5 leading-snug">
+                            Show this product in the Best Sellers section on Home.
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          role="switch"
+                          aria-checked={Boolean(formData.is_best_seller)}
+                          onClick={() => setFormData({ ...formData, is_best_seller: !formData.is_best_seller })}
+                          className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 focus:outline-none ${
+                            formData.is_best_seller ? 'bg-rose-600' : 'bg-slate-200'
+                          }`}
+                        >
+                          <span
+                            className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow-sm ring-0 transition duration-200 ${
+                              formData.is_best_seller ? 'translate-x-5' : 'translate-x-0'
+                            }`}
+                          />
+                        </button>
+                      </div>
+
+                      <div className="flex items-center justify-between gap-3 pt-3 border-t border-slate-100">
+                        <div>
+                          <label className="block text-xs font-bold uppercase tracking-wider text-slate-700">
+                            Featured Promotion Deal
+                          </label>
+                          <p className="text-[11px] text-slate-500 mt-0.5 leading-snug">
+                            Show this product in the Featured Promotion Deals section on Home.
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          role="switch"
+                          aria-checked={Boolean(formData.is_Promo)}
+                          onClick={() => setFormData({ ...formData, is_Promo: !formData.is_Promo })}
+                          className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 focus:outline-none ${
+                            formData.is_Promo ? 'bg-rose-600' : 'bg-slate-200'
+                          }`}
+                        >
+                          <span
+                            className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow-sm ring-0 transition duration-200 ${
+                              formData.is_Promo ? 'translate-x-5' : 'translate-x-0'
                             }`}
                           />
                         </button>

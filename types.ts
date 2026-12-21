@@ -92,6 +92,8 @@ export interface Product {
   is_featured: boolean;
   is_Promo: boolean;
   is_prebuilt?: boolean;
+  is_new_arrival?: boolean;
+  is_best_seller?: boolean;
   created_at?: string;
 }
 

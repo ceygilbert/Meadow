@@ -86,7 +86,7 @@ export const DEFAULT_FOOTER_CONFIG: FooterConfig = {
       isVisible: true,
       items: [
         { id: "sp-1", name: "Track Your Order", url: "/track-order", isVisible: true },
-        { id: "sp-2", name: "Warranty", url: "/warranty", isVisible: true },
+        { id: "sp-2", name: "Warranty", url: "", isVisible: true },
         { id: "sp-3", name: "Terms & Conditions", url: "/product-policy", isVisible: true },
         { id: "sp-4", name: "Contact Us", url: "/contact", isVisible: true },
         { id: "sp-5", name: "Customer Portal", url: "/customer/login", isVisible: true },
